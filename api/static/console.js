@@ -42,6 +42,104 @@ function renderComparison() {
   }
 }
 
+// Plain-English names so a viewer can read the suite without knowing the test IDs.
+const SCENARIOS = {
+  T01: "Real login reaches the API", T02: "Roles decide access (403)", T03: "Bad tokens are rejected (401)",
+  T04: "New HQ person provisioned once", R02: "Removed at HQ, disabled at edge",
+  T05: "Edge login works during an outage", T06: "Offline: admin and unknown users denied",
+  T07: "Stale data stops being trusted", T08: "Revoked admin can't come back",
+  T09: "Disabled at HQ, locked out at edge", "R06 subset": "Survives latency and a flapping link",
+  T11: "Only fixed reference builds accepted",
+};
+const RANK = {failed: 4, error: 4, running: 3, skipped: 2, passed: 1};
+const prettyName = check => check.nodeid.split("::").pop().replace(/^test_/, "").replaceAll("_", " ");
+
+// Who performed a step, guessed from its recorded description (display only).
+function actorOf(text) {
+  // Order matters: many steps merely happen "during outage"; only cable actions are Network.
+  if (/\bcut\b|reconnect|proxy|latency|interrupt|probe/i.test(text)) return ["🔌", "Network"];
+  if (/\bhq\b|enterprise|revoke|disabl|provision|delete/i.test(text)) return ["🏢", "Headquarters"];
+  if (/login|token|api|admin|edge|access/i.test(text)) return ["🛡️", "Edge"];
+  return ["🤖", "QA harness"];
+}
+
+// Readable "key: value" lines instead of raw JSON.
+function readable(value) {
+  if (value === null || value === undefined) return "—";
+  if (typeof value !== "object") return String(value);
+  if (Array.isArray(value)) return value.map(readable).join(", ") || "none";
+  return Object.entries(value).map(([key, v]) => `${key.replaceAll("_", " ")}: ${typeof v === "object" && v !== null ? JSON.stringify(v) : v}`).join("\n");
+}
+
+// ✓/✗ only where expected and observed share a field; otherwise the step is descriptive.
+function stepVerdict(expected, actual) {
+  if (!expected || !actual || typeof expected !== "object" || typeof actual !== "object") return null;
+  const keys = Object.keys(expected).filter(key => key in actual);
+  if (!keys.length) return null;
+  return keys.every(key => JSON.stringify(expected[key]) === JSON.stringify(actual[key]));
+}
+
+function timelineItem(index, icon, actor, title, when, rows, verdict) {
+  const item = node("li", undefined, `tl-item ${verdict === true ? "ok" : verdict === false ? "bad" : "info"}`);
+  const dot = node("span", verdict === true ? "✓" : verdict === false ? "✗" : String(index), "tl-dot");
+  dot.setAttribute("aria-hidden", "true");
+  const head = node("div", undefined, "tl-head");
+  const who = node("span", undefined, "tl-actor");
+  const emoji = node("span", icon); emoji.setAttribute("aria-hidden", "true");
+  who.append(emoji, ` ${actor}`);
+  head.append(who, node("strong", title));
+  if (when) head.append(node("time", when));
+  item.append(dot, head);
+  if (rows.length) {
+    const grid = node("div", undefined, "tl-compare");
+    for (const [label, text, cls] of rows) { const cell = node("div", undefined, cls); cell.append(node("span", label), node("pre", text)); grid.append(cell); }
+    item.append(grid);
+  }
+  if (verdict !== null) item.append(node("span", verdict ? "Matched the expectation" : "Did not match the expectation", "sr-only"));
+  return item;
+}
+
+function timeline(check) {
+  const list = node("ol", undefined, "timeline");
+  const steps = check.steps || [];
+  steps.forEach((step, i) => {
+    const [icon, actor] = actorOf(step.action);
+    const verdict = stepVerdict(step.expected, step.actual);
+    list.append(timelineItem(i + 1, icon, actor, step.action, new Date(step.at).toLocaleTimeString(),
+      [["Expected", readable(step.expected), "exp"], ["Observed", readable(step.actual), verdict === false ? "obs bad" : "obs"]], verdict));
+  });
+  if (!steps.length) {  // fast unit checks record no steps: show the pytest phases instead
+    Object.entries(check.phases).forEach(([phase, report], i) => list.append(timelineItem(i + 1, "🤖", "QA harness",
+      `${phase[0].toUpperCase()}${phase.slice(1)}: ${report.outcome}`, "", [], report.outcome === "passed" ? true : ["failed", "error"].includes(report.outcome) ? false : null)));
+  }
+  const failure = Object.values(check.phases).map(p => p.detail || "").join("\n").split("\n").find(line => line.startsWith("E   "));
+  const final = check.outcome === "passed" ? ["✅", "Outcome", "All assertions passed", true]
+    : check.outcome === "running" ? ["⏳", "Outcome", "Still running", null]
+    : ["❌", "Outcome", failure ? failure.replace(/^E\s+(AssertionError:\s*)?/, "") : `Test ${check.outcome}`, false];
+  list.append(timelineItem("★", final[0], final[1], final[2], "", [], final[3]));
+  return list;
+}
+
+function renderScenarioMap(tests) {
+  const groups = new Map();
+  for (const check of tests) {
+    const key = check.scenario || "Unmapped";
+    const group = groups.get(key) || {total: 0, passed: 0, worst: "passed", first: check.nodeid};
+    group.total += 1; group.passed += check.outcome === "passed" ? 1 : 0;
+    if ((RANK[check.outcome] || 0) > (RANK[group.worst] || 0)) group.worst = check.outcome;
+    groups.set(key, group);
+  }
+  $("scenario-map").replaceChildren(...[...groups].map(([key, g]) => {
+    const tile = node("button", undefined, `tile ${g.worst}`); tile.type = "button";
+    tile.append(node("span", key, "tile-id"), node("strong", SCENARIOS[key] || key), node("span", `${g.passed}/${g.total} passed`, "tile-count"));
+    tile.addEventListener("click", () => {
+      const target = [...$("cases").children].find(n => n.dataset?.node === g.first);
+      if (target) { target.open = true; target.scrollIntoView({behavior: "smooth", block: "start"}); target.querySelector("summary")?.focus(); }
+    });
+    return tile;
+  }));
+}
+
 function renderCases() {
   if (!detail) return;
   const signature = JSON.stringify([detail.tests, $("filter").value]);
@@ -54,18 +152,21 @@ function renderCases() {
   $("cases").replaceChildren(...checks.map(check => {
     const item = node("details", undefined, "case"); item.dataset.node = check.nodeid; item.open = open.has(check.nodeid);
     const summary = node("summary");
-    summary.append(node("span", `${check.scenario || "Unmapped"} · ${check.nodeid.split("::").pop().replace(/^test_/, "").replaceAll("_", " ")}`, "name"), node("span", check.outcome.toUpperCase(), `result ${check.outcome}`));
+    summary.append(node("span", `${check.scenario || "Unmapped"} · ${prettyName(check)}`, "name"), node("span", check.outcome.toUpperCase(), `result ${check.outcome}`));
     const body = node("div", undefined, "case-body");
-    body.append(node("p", `Requirements: ${(check.requirements || []).join(", ")}`), node("p", `Expected: ${check.expected || "No contract mapping"}`), node("p", `Actual: ${check.outcome === "passed" ? "All assertions passed; setup and teardown passed." : check.outcome === "running" ? "Execution in progress." : check.outcome === "failed" ? "Assertion failed; see observed evidence below." : `Test ${check.outcome}; see phase evidence below.`}`), node("p", `Measured duration: ${measured(check.duration || 0)}`));
-    for (const step of check.steps || []) {
-      const block = node("div", undefined, "step");
-      block.append(node("time", new Date(step.at).toLocaleTimeString()), node("p", step.action), node("pre", JSON.stringify({expected: step.expected, actual: step.actual}, null, 2)));
-      body.append(block);
+    body.append(node("p", `Goal: ${check.expected || "No contract mapping"}`), node("p", `Requirements ${(check.requirements || []).join(", ")} · measured ${measured(check.duration || 0)}`, "small"));
+    body.append(timeline(check));
+    const traces = Object.entries(check.phases).filter(([, report]) => report.detail);
+    if (traces.length || check.output) {
+      const technical = node("details", undefined, "technical");
+      technical.append(node("summary", "Technical trace"));
+      for (const [phase, report] of traces) technical.append(node("p", `${phase}: ${report.outcome}`), node("pre", report.detail));
+      if (check.output) technical.append(node("p", "Captured measurements"), node("pre", check.output));
+      body.append(technical);
     }
-    for (const [phase, report] of Object.entries(check.phases)) if (report.detail) body.append(node("p", `${phase}: ${report.outcome}`), node("pre", report.detail));
-    if (check.output) body.append(node("p", "Captured measurements"), node("pre", check.output));
     body.append(node("p", `Test: ${check.nodeid}`, "small")); item.append(summary, body); return item;
   }));
+  renderScenarioMap(detail.tests);
   if (!checks.length) $("cases").append(node("p", detail.tests.length ? "No checks match this filter." : "No checks have executed for this run.", "empty"));
 }
 
