@@ -117,7 +117,6 @@ Known limits:
 | `docs/ARCHITECTURE.md` | Lab design, policy and execution flows |
 | `docs/TEST_PLAN.md` | Risk-based requirements and test cases |
 | `docs/LEARNING.md` | Build-to-learn curriculum and checkpoints |
-| `docs/INTERVIEW_PREP.md` | Questions and evidence to prepare |
 | `docs/AI_WORKFLOW.md` | Initial Claude and Codex prompts |
 | `docs/SETUP.md` | Tool setup and version policy |
 | `docs/PROGRESS.md` | Actual milestone evidence and learning log |

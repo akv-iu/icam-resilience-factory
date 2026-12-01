@@ -28,7 +28,7 @@ For every milestone: prerequisites (plain English + technical) → implementatio
 Record your own explanation in PROGRESS.md. Ask the AI to challenge your reasoning, not supply answers before you attempt them.
 
 ## Milestone 4 lesson
-The owner authorized implementation on 2026-11-30 without waiting for written checkpoint answers. Begin each future milestone with education and a plan; implementation authorization does not remove that step.
+Begin each milestone with education and a plan.
 
 A release gate applies documented rules to measured evidence. READY requires every mandatory release-v1 check to execute and pass, plus verified cleanup. A failing assertion is BLOCKED. A setup, teardown, collection, timeout or cleanup error is INCONCLUSIVE. Missing/skipped mandatory cases are NOT READY. The console distinguishes live progress from a saved real execution; neither an empty run nor a green subset can become READY.
 

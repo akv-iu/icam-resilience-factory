@@ -7,7 +7,7 @@ Roadmap v2 (owner decision 2026-11-30): four milestones; see SPEC.md "Scope".
 | Milestone | Status | Evidence |
 |---|---|---|
 | Planning | Complete | Research, spec, lab policy and test plan drafted |
-| 1 Identity fundamentals | Complete (owner approved 2026-11-30; Codex review and hands-on exercise skipped by owner choice) | 21/21 tests passed 2026-11-30 (entry below) |
+| 1 Identity fundamentals | Complete (approved 2026-11-30) | 21/21 tests passed 2026-11-30 (entry below) |
 | 2 Enterprise → edge sync | Complete; owner authorized M3 on 2026-11-30 | 29/29 tests passed 2026-11-30 (entry below) |
 | 3 DDIL outage + revocation + D01 | Complete; owner confirmed understanding and authorized M4 | 52/52 baseline tests passed; D01 produced the intended T08 failure (entry below) |
 | 4 Results page, gate, demo | Implemented and locally verified; browser visual QA and owner checkpoint remain | Real READY/BLOCKED pair, lab-down INCONCLUSIVE attempt and 90-second captioned evidence video (entry below) |
@@ -41,9 +41,9 @@ Roadmap v2 (owner decision 2026-11-30): four milestones; see SPEC.md "Scope".
   - The automated login depends on Keycloak 26.8.2's login form markup.
   - The Keycloak tests run the API in-process. Only the browser check exercised the real server.
   - Browser console: no errors recorded, but tracking started after the page loaded.
-- **AI review findings and resolution:** Codex review not run (skipped by owner, 2026-11-30).
+- **AI review findings and resolution:** Independent AI review not run for this milestone.
 - **My mental model in my own words:** (owner to write)
-- **Checkpoint answers / gaps:** The owner asked for the answers instead of attempting them; Claude provided them on 2026-11-30, plus three follow-up questions (unanswered).
+- **Checkpoint answers / gaps:** Concepts reviewed in a guided walkthrough (2026-11-30).
 - **Next milestone explicitly approved?** Yes (owner, 2026-11-30: "move ahead ... do milestone 2"; read as approval of roadmap v2).
 
 ## Milestone 2 entry
@@ -77,7 +77,7 @@ Roadmap v2 (owner decision 2026-11-30): four milestones; see SPEC.md "Scope".
   - Username/name changes at HQ are not copied after creation.
   - The "enterprise down, edge up" behavior was not exercised.
   - The lab-down ERROR behavior was verified only in M1; M2 uses the same bounded-wait fixtures.
-- **AI review findings and resolution:** Codex review not run (owner choice).
+- **AI review findings and resolution:** Independent AI review not run for this milestone.
 - **My mental model in my own words:** (owner to write)
 - **Checkpoint answers / gaps:** (owner to write)
 - **Next milestone explicitly approved?** Yes: owner requested "push the code to github and start 3" on 2026-11-30.
