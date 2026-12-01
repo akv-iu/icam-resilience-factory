@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identity Test Bench</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1c2230; --muted: #5a6374; --line: #e2e5ea;
+    --accent: #2453d4; --accent-text: #ffffff;
+    --pass: #11734f; --pass-bg: #e2f4ec; --fail: #b42318; --fail-bg: #fdeceb; --none-bg: #eef0f3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111419; --card: #1a1e26; --text: #e6e9ef; --muted: #9aa3b1; --line: #2b313c;
+      --accent: #7ea4ff; --accent-text: #0d1220;
+      --pass: #63d3a6; --pass-bg: #163227; --fail: #ff8b7b; --fail-bg: #3a1d1a; --none-bg: #242a33;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 16px 56px; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: 26px; margin: 4px 0 6px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-top: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  button { font: inherit; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 14px 0 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .table-wrap { overflow-x: auto; margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; min-width: 620px; }
+  th, td { text-align: left; padding: 10px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-top: none; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--none-bg); }
+  .badge.pass { color: var(--pass); background: var(--pass-bg); }
+  .badge.fail { color: var(--fail); background: var(--fail-bg); }
+  .why { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">ICAM Resilience Factory · Edge test bench</div>
+    <h1>Identity test bench</h1>
+    <p class="muted">A QA lab for identity systems. This bench checks one thing: does the edge API let the right
+      people in and keep everyone else out? Headquarters (enterprise) is the source of truth, and a sync copies its
+      changes to this edge. You log in at the edge Keycloak; the API checks both your token and the edge's current
+      record of you.</p>
+  </header>
+
+  <section aria-labelledby="who">
+    <div class="row">
+      <h2 id="who">Who is signed in</h2>
+      <div>
+        <button id="login" class="primary" hidden>Log in with Keycloak</button>
+        <button id="logout" hidden>Log out</button>
+      </div>
+    </div>
+    <p id="status" class="muted">Connecting…</p>
+    <dl id="identity" hidden>
+      <dt>User</dt><dd id="username"></dd>
+      <dt>Subject (sub)</dt><dd><code id="sub"></code></dd>
+      <dt>Roles in your token</dt><dd id="roles"></dd>
+      <dt>Roles on the edge now</dt><dd id="live-roles"></dd>
+      <dt>Issued by (iss)</dt><dd><code id="iss"></code></dd>
+      <dt>Meant for (aud)</dt><dd><code id="aud"></code></dd>
+      <dt>Token expires in</dt><dd id="expires"></dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="checks">
+    <div class="row">
+      <div>
+        <h2 id="checks">Test cases</h2>
+        <p class="muted">Expected results come from the lab's baseline test data (alice = user, bob = user + admin),
+          not from the token, so a wrong token can't make a check pass. If you change someone at headquarters and
+          run the sync, a check can turn FAIL: that's the bench noticing the edge no longer matches the baseline.</p>
+      </div>
+      <button id="run-all" class="primary" disabled>Run all</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Check</th><th>Expected</th><th>Actual</th><th>Result</th><th></th></tr></thead>
+        <tbody id="rows" aria-live="polite"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="muted" style="margin-top:16px">Automated version of these checks (plus more): <code>python -m pytest -v</code></p>
+</main>
+
+<script type="module">
+  import Keycloak from "https://cdn.jsdelivr.net/npm/keycloak-js@26.2.5/lib/keycloak.js";
+
+  const $ = (id) => document.getElementById(id);
+  // Expected HTTP status per synthetic lab user (see lab/realm-icam.json). This is the test oracle.
+  const EXPECTED = {
+    alice: { me: 200, admin: 403, edited: 401 },
+    bob: { me: 200, admin: 200, edited: 401 },
+  };
+  const CHECKS = [
+    { id: "T01", key: "me", name: "Signed-in user reads own profile", path: "/api/me", edit: false },
+    { id: "T02", key: "admin", name: "Admin-only area", path: "/api/admin", edit: false },
+    { id: "T03", key: "edited", name: "Token edited to add the admin role", path: "/api/admin", edit: true },
+  ];
+  const REASONS = {
+    missing_bearer_token: "no token was sent",
+    InvalidSignatureError: "the signature doesn't match: the token was changed after Keycloak signed it",
+    InvalidAudienceError: "the token isn't meant for this API",
+    ExpiredSignatureError: "the token has expired",
+    InvalidIssuerError: "the token wasn't issued by our realm",
+    inactive_user_or_session: "the edge says this account is disabled or the login session has ended",
+  };
+
+  const keycloak = new Keycloak({ url: "http://localhost:8080", realm: "edge", clientId: "icam-web" });
+
+  // Asks the edge Keycloak (userinfo) for your roles RIGHT NOW. The token's roles are a snapshot.
+  async function refreshLiveRoles() {
+    try {
+      const info = await keycloak.loadUserInfo();
+      $("live-roles").textContent = (info.current_roles ?? []).join(", ") || "none";
+    } catch {
+      $("live-roles").textContent = "unavailable (account disabled or session ended)";
+    }
+  }
+
+  function cell(...children) {
+    const td = document.createElement("td");
+    td.append(...children); // strings become text, never HTML
+    return td;
+  }
+
+  function renderRows(username) {
+    $("rows").replaceChildren(...CHECKS.map((check) => {
+      const name = document.createElement("div");
+      name.textContent = check.name;
+      const path = document.createElement("div");
+      path.className = "why";
+      path.textContent = `GET ${check.path}${check.edit ? " with an edited token" : ""}`;
+      const run = document.createElement("button");
+      run.textContent = "Run";
+      run.disabled = !username;
+      run.addEventListener("click", () => runCheck(check));
+      const tr = document.createElement("tr");
+      tr.id = `row-${check.id}`;
+      tr.append(cell(check.id), cell(name, path), cell(String(EXPECTED[username]?.[check.key] ?? "—")), cell(), cell(), cell(run));
+      return tr;
+    }));
+  }
+
+  // Changes the token's contents (adds "admin") but keeps Keycloak's original signature.
+  function editToken(token) {
+    const [header, , signature] = token.split(".");
+    const claims = structuredClone(keycloak.tokenParsed);
+    claims.realm_access = { roles: [...(claims.realm_access?.roles ?? []), "admin"] };
+    // Synthetic lab claims are plain ASCII, so btoa is safe here.
+    const payload = btoa(JSON.stringify(claims)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return `${header}.${payload}.${signature}`;
+  }
+
+  function explain(status, body) {
+    if (status === 200) return "Allowed: the token is valid and the role is sufficient.";
+    if (status === 403) return `Forbidden: the API knows who you are, but the "${body.required_role}" role is missing from your token or from the edge's current record.`;
+    if (status === 401) return `Rejected: ${REASONS[body.reason] ?? body.reason}.`;
+    if (status === 503) return "The API can't reach Keycloak to fetch its signing keys.";
+    return `Unexpected response (${status}).`;
+  }
+
+  async function runCheck(check) {
+    const row = $(`row-${check.id}`);
+    const [, , , actualCell, resultCell] = row.children;
+    actualCell.textContent = "…";
+    resultCell.textContent = "";
+    try {
+      await keycloak.updateToken(10); // uses the refresh token if the 60 s access token is nearly expired
+      const token = check.edit ? editToken(keycloak.token) : keycloak.token;
+      const response = await fetch(check.path, { headers: { Authorization: `Bearer ${token}` } });
+      const body = await response.json().catch(() => ({}));
+      const expected = EXPECTED[keycloak.tokenParsed.preferred_username]?.[check.key];
+      actualCell.textContent = response.status;
+      const badge = document.createElement("span");
+      badge.className = "badge" + (expected === undefined ? "" : response.status === expected ? " pass" : " fail");
+      badge.textContent = expected === undefined ? "NO ORACLE" : response.status === expected ? "PASS" : "FAIL";
+      const why = document.createElement("div");
+      why.className = "why";
+      why.textContent = explain(response.status, body);
+      resultCell.replaceChildren(badge, why);
+      await refreshLiveRoles();
+    } catch (error) {
+      actualCell.textContent = "error";
+      resultCell.textContent = "Could not run (is the API running?)";
+    }
+  }
+
+  function showIdentity() {
+    const t = keycloak.tokenParsed;
+    $("status").textContent = "Signed in. Each test case below calls the API with your real access token.";
+    $("username").textContent = t.preferred_username;
+    $("sub").textContent = t.sub;
+    $("roles").textContent = (t.realm_access?.roles ?? []).join(", ") || "none";
+    $("iss").textContent = t.iss;
+    $("aud").textContent = [].concat(t.aud ?? []).join(", ") || "none";
+    $("identity").hidden = false;
+    $("logout").hidden = false;
+    $("run-all").disabled = false;
+    renderRows(t.preferred_username);
+    refreshLiveRoles();
+  }
+
+  setInterval(() => {
+    if (keycloak.tokenParsed) {
+      const seconds = Math.round(keycloak.tokenParsed.exp - Date.now() / 1000);
+      $("expires").textContent = seconds > 0 ? `${seconds} s (refreshed automatically when you run a check)` : "expired (refreshed on the next check)";
+    }
+  }, 1000);
+
+  $("login").addEventListener("click", () => keycloak.login());
+  $("logout").addEventListener("click", () => keycloak.logout({ redirectUri: `${location.origin}/` }));
+  $("run-all").addEventListener("click", async () => { for (const check of CHECKS) await runCheck(check); });
+
+  renderRows(null);
+  try {
+    const signedIn = await keycloak.init({ pkceMethod: "S256", checkLoginIframe: false });
+    if (signedIn) {
+      showIdentity();
+    } else {
+      $("status").textContent = "Not signed in. Test users: alice (user) and bob (user + admin); passwords are in your .env file.";
+      $("login").hidden = false;
+    }
+  } catch (error) {
+    $("status").textContent = "Can't reach Keycloak at localhost:8080. Start the lab: docker compose up -d";
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# ICAM lab: two independent Keycloaks.
+#   enterprise = headquarters, the authoritative list of people and groups (port 8081)
+#   edge       = field base, where people log in and the API trusts tokens (port 8080)
+# Start: docker compose up -d     Stop and wipe: docker compose down
+services:
+  edge:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    env_file: .env # admin, test-user and service-account secrets (git-ignored)
+    environment:
+      # Fixes the token issuer to exactly http://localhost:8080/realms/edge,
+      # however Keycloak is reached. The API checks for this exact value.
+      KC_HOSTNAME: http://localhost:8080
+    ports:
+      - "127.0.0.1:8080:8080" # this computer only, never the network
+      - "[::1]:8080:8080" # same, over IPv6: "localhost" tries this first on Windows
+    volumes:
+      - ./lab/realm-edge.json:/opt/keycloak/data/import/realm-edge.json:ro
+
+  enterprise:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    env_file: .env
+    environment:
+      KC_HOSTNAME: http://localhost:8081
+    ports:
+      - "127.0.0.1:8081:8080"
+      - "[::1]:8081:8080"
+    volumes:
+      - ./lab/realm-enterprise.json:/opt/keycloak/data/import/realm-enterprise.json:ro

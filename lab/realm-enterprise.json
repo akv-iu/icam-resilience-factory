@@ -1,0 +1,65 @@
+{
+  "realm": "enterprise",
+  "displayName": "ICAM lab: ENTERPRISE (headquarters, authoritative, synthetic users only)",
+  "enabled": true,
+  "groups": [
+    { "name": "field-operators", "path": "/field-operators" },
+    { "name": "mission-admins", "path": "/mission-admins" }
+  ],
+  "clients": [
+    {
+      "clientId": "edge-sync",
+      "name": "Sync job: reads people and groups (read-only)",
+      "publicClient": false,
+      "secret": "${ENTERPRISE_SYNC_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"]
+    },
+    {
+      "clientId": "qa-harness",
+      "name": "QA tests: act as HQ admin (add people, change groups, disable accounts)",
+      "publicClient": false,
+      "secret": "${QA_HARNESS_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"]
+    }
+  ],
+  "users": [
+    {
+      "id": "e0000000-0000-4000-8000-00000000a11c",
+      "username": "alice",
+      "firstName": "Alice",
+      "lastName": "Lab",
+      "email": "alice@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": ["/field-operators"]
+    },
+    {
+      "id": "e0000000-0000-4000-8000-000000000b0b",
+      "username": "bob",
+      "firstName": "Bob",
+      "lastName": "Lab",
+      "email": "bob@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "groups": ["/field-operators", "/mission-admins"]
+    },
+    {
+      "username": "service-account-edge-sync",
+      "enabled": true,
+      "serviceAccountClientId": "edge-sync",
+      "clientRoles": { "realm-management": ["view-users"] }
+    },
+    {
+      "username": "service-account-qa-harness",
+      "enabled": true,
+      "serviceAccountClientId": "qa-harness",
+      "clientRoles": { "realm-management": ["view-users", "manage-users"] }
+    }
+  ]
+}

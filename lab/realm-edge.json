@@ -1,0 +1,109 @@
+{
+  "realm": "edge",
+  "displayName": "ICAM lab: EDGE (field base, synthetic users only)",
+  "enabled": true,
+  "accessTokenLifespan": 60,
+  "roles": {
+    "realm": [
+      { "name": "user", "description": "Ordinary lab user (from enterprise group field-operators)" },
+      { "name": "admin", "description": "Lab administrator (from enterprise group mission-admins)" }
+    ]
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"enterprise_id\",\"displayName\":\"Enterprise ID\",\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "icam-web",
+      "name": "ICAM lab test bench (login page)",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:5000/*"],
+      "webOrigins": ["http://localhost:5000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5000/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience: icam-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "icam-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "current roles (userinfo only)",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "current_roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true",
+            "access.token.claim": "false",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "edge-sync",
+      "name": "Sync job: writes enterprise changes into the edge",
+      "publicClient": false,
+      "secret": "${EDGE_SYNC_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"]
+    }
+  ],
+  "users": [
+    {
+      "id": "a11ce000-0000-4000-8000-000000000001",
+      "username": "alice",
+      "firstName": "Alice",
+      "lastName": "Lab",
+      "email": "alice@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "attributes": { "enterprise_id": ["e0000000-0000-4000-8000-00000000a11c"] },
+      "credentials": [{ "type": "password", "value": "${ALICE_PASSWORD}", "temporary": false }],
+      "realmRoles": ["user"]
+    },
+    {
+      "id": "b0b00000-0000-4000-8000-000000000002",
+      "username": "bob",
+      "firstName": "Bob",
+      "lastName": "Lab",
+      "email": "bob@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "attributes": { "enterprise_id": ["e0000000-0000-4000-8000-000000000b0b"] },
+      "credentials": [{ "type": "password", "value": "${BOB_PASSWORD}", "temporary": false }],
+      "realmRoles": ["user", "admin"]
+    },
+    {
+      "username": "service-account-edge-sync",
+      "enabled": true,
+      "serviceAccountClientId": "edge-sync",
+      "clientRoles": { "realm-management": ["view-users", "manage-users"] }
+    }
+  ]
+}
