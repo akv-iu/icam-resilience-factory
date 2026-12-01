@@ -14,8 +14,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from lab.catalog import CATALOG, REQUIRED
-from lab.evidence import utc_now
+from lab.evidence import sanitize, utc_now
 from lab.gate import evaluate
+from lab.sync import lab_env
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNS_DIR = ROOT / "artifacts" / "runs"
@@ -199,6 +200,7 @@ class RunStore:
                   ("tests", "collection_errors", "counts", "expected_count", "missing", "unexpected", "gate", "reason", "recorded")}
         started = time.monotonic()
         process = None
+        output = None
         error = None
         cleanup = False
         lab_locked = False
@@ -210,12 +212,13 @@ class RunStore:
             command = [sys.executable, "-m", "pytest", *CATALOG, "-q", "--tb=short", "-p", "lab.evidence",
                        "--sync-mode", record["mode"], "--evidence-file", str(report_path)]
             process = subprocess.Popen(command, cwd=ROOT, env=child_environment(),
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                                        start_new_session=os.name != "nt")
             record.update(phase="Executing required assertions", pytest_pid=process.pid)
             self.save(record, True)
-            record["pytest_exit_code"] = process.wait(timeout=RUN_TIMEOUT)
+            output, _ = process.communicate(timeout=RUN_TIMEOUT)
+            record["pytest_exit_code"] = process.returncode
         except subprocess.TimeoutExpired:
             error = "Run exceeded its bounded timeout. Required checks did not complete."
         except Exception as exc:
@@ -227,6 +230,19 @@ class RunStore:
             except Exception as exc:
                 lab_locked = process.poll() is None
                 error = f"Could not stop pytest safely ({type(exc).__name__}); inspect the local worker."
+            if process is not None and not lab_locked and output is None:
+                try:
+                    output, _ = process.communicate(timeout=10)
+                except Exception:
+                    error = error or "Could not collect final pytest diagnostics."
+            if output:
+                try:
+                    settings = lab_env()
+                    secrets = [v for k, v in settings.items() if "PASSWORD" in k or "SECRET" in k or "TOKEN" in k]
+                    text = output.decode("utf-8", errors="replace") if isinstance(output, bytes) else output
+                    record["runner_output"] = sanitize(text, secrets)[-12000:]
+                except Exception:
+                    record["runner_output"] = "Diagnostics omitted because redaction settings could not be read."
             try:
                 if lab_locked:
                     raise RuntimeError("Pytest still owns the lab")

@@ -81,6 +81,7 @@ function renderDetail(run) {
   for (const [label, value] of [["Run", run.id], ["Build", `${run.mode} · ${run.revision}${run.working_tree_dirty ? " (working tree changes recorded)" : ""}`], ["Source SHA-256", run.source_digest], ["Policy", run.policy], ["Policy SHA-256", run.policy_digest], ["Suite", run.suite], ["Network", run.network_profile], ["Started (UTC)", run.started_at || "Queued"], ["Finished (UTC)", run.finished_at || "Pending"], ["Reproduce", run.reproduction]]) $("metadata").append(node("dt", label), node("dd", value));
   if (run.missing.length && terminal(run)) $("metadata").append(node("dt", "Missing/count mismatch"), node("dd", run.missing.join("; ")));
   for (const error of run.collection_errors) $("metadata").append(node("dt", "Collection error"), node("dd", error));
+  if (run.error && run.runner_output) { const output = node("dd"); output.append(node("pre", run.runner_output)); $("metadata").append(node("dt", "Sanitized runner diagnostics"), output); }
   $("download").hidden = !terminal(run); $("download").href = `/api/runs/${run.id}/evidence`;
   renderCases();
 }

@@ -3,6 +3,8 @@ import json
 import os
 import copy
 import re
+import threading
+import time
 from html.parser import HTMLParser
 import subprocess
 import sys
@@ -16,6 +18,7 @@ from lab.evidence import Evidence
 from lab.gate import evaluate
 from lab.runs import ROOT, RunStore, is_alive, read_report
 from lab.demo_video import slides
+from lab.policy import write_json
 
 
 def complete_report():
@@ -119,7 +122,7 @@ def test_timeout_is_inconclusive_attempts_cleanup_and_releases_slot(console, mon
     def timeout(**kwargs):
         raise subprocess.TimeoutExpired("pytest", 240)
 
-    process = SimpleNamespace(pid=123, wait=timeout, poll=lambda: None)
+    process = SimpleNamespace(pid=123, communicate=timeout, poll=lambda: None)
     monkeypatch.setattr("lab.runs.subprocess.Popen", lambda *a, **k: process)
     monkeypatch.setattr("lab.runs.stop_tree", lambda p: calls.append("stop"))
     result = store.execute(run["id"])
@@ -145,7 +148,7 @@ def test_unstopped_process_retains_lab_lock(console, monkeypatch):
     client, store = console
     run = client.post("/api/runs", json={"mode": "baseline"}, headers={"X-ICAM-Console": "1"}).json
     monkeypatch.setattr("lab.runs.reset_process", lambda: None)
-    monkeypatch.setattr("lab.runs.subprocess.Popen", lambda *a, **k: SimpleNamespace(pid=123, wait=lambda **k: 1, poll=lambda: None))
+    monkeypatch.setattr("lab.runs.subprocess.Popen", lambda *a, **k: SimpleNamespace(pid=123, communicate=lambda **k: (b"", None), returncode=1, poll=lambda: None))
 
     def cannot_stop(process):
         raise OSError("unit fixture: process is still alive")
@@ -180,11 +183,12 @@ def test_source_change_during_execution_prevents_ready(console, monkeypatch):
     report_path = store.root / run["id"] / "evidence.json"
     report_path.parent.mkdir(parents=True)
     report_path.write_text(json.dumps(complete_report()))
-    monkeypatch.setattr("lab.runs.subprocess.Popen", lambda *a, **k: SimpleNamespace(pid=123, wait=lambda **k: 0, poll=lambda: 0))
+    monkeypatch.setattr("lab.runs.subprocess.Popen", lambda *a, **k: SimpleNamespace(pid=123, communicate=lambda **k: (b"Bearer opaque-diagnostic-token", None), returncode=0, poll=lambda: 0))
     monkeypatch.setattr("lab.runs.source_metadata", lambda: {"source_digest": "changed-during-unit-test"})
     result = store.execute(run["id"])
     assert result["gate"] == "INCONCLUSIVE" and result["cleanup_verified"] is True
     assert "Source files changed" in result["error"]
+    assert "opaque-diagnostic-token" not in result["runner_output"]
 
 
 def test_pytest_plugin_reports_real_phase_error_and_pass(tmp_path):
@@ -258,3 +262,57 @@ def test_demo_uses_matching_verdicts_and_actual_t08_observations(change):
     else:
         result = slides(baseline, faulty)
         assert len(result) == 6 and "200" in " ".join(result[4][1])
+
+
+def test_atomic_publication_retries_short_permission_errors_and_raises_when_exhausted(tmp_path, monkeypatch):
+    path = tmp_path / "state.json"
+    write_json(path, {"version": 1})
+    original = os.replace
+    attempts = []
+
+    def briefly_locked(source, target):
+        attempts.append(1)
+        if len(attempts) <= 3:
+            raise PermissionError("unit fixture: old snapshot still open")
+        original(source, target)
+
+    monkeypatch.setattr("lab.policy.os.replace", briefly_locked)
+    monkeypatch.setattr("lab.policy.time.sleep", lambda seconds: None)
+    write_json(path, {"version": 2})
+    assert len(attempts) == 4 and json.loads(path.read_text()) == {"version": 2}
+    attempts.clear()
+
+    def locked(source, target):
+        attempts.append(1)
+        raise PermissionError("unit fixture: file stays locked")
+
+    monkeypatch.setattr("lab.policy.os.replace", locked)
+    with pytest.raises(PermissionError):
+        write_json(path, {"version": 3})
+    assert len(attempts) == 10
+    assert json.loads(path.read_text()) == {"version": 2}
+    assert list(tmp_path.iterdir()) == [path], "failed publication must remove its temporary file"
+
+
+def test_atomic_snapshot_can_be_replaced_while_a_short_reader_finishes(tmp_path):
+    path = tmp_path / "state.json"
+    write_json(path, {"version": 1})
+    opened = threading.Event()
+    observed = []
+
+    def reader():
+        with path.open() as stream:
+            opened.set()
+            time.sleep(0.06)
+            observed.append(json.load(stream))
+
+    thread = threading.Thread(target=reader)
+    thread.start()
+    try:
+        assert opened.wait(timeout=2)
+        write_json(path, {"version": 2})
+    finally:
+        thread.join(timeout=2)
+    assert not thread.is_alive()
+    assert observed == [{"version": 1}]
+    assert json.loads(path.read_text()) == {"version": 2}

@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from lab.evidence import write_json
+from lab.policy import write_json
 from lab.runs import ROOT, RunStore
 
 

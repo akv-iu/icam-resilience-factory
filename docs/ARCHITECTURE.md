@@ -24,6 +24,8 @@ The gate is computed from those outcomes, the saved mandatory contract, pytest's
 
 Completed runs remain explicit recorded real executions when the live lab is stopped. Comparison requires identical source fingerprint, policy fingerprint and suite; displayed counts come from persisted outcomes. The captioned video generator reads a matching READY baseline and BLOCKED D01, verifies the actual T08 observations and renders a 90-second evidence walkthrough plus SRT transcript. It is labeled as recorded evidence and is not a browser screen recording.
 
+Evidence and sync status share one atomic JSON writer. Windows can deny a rename while a reader holds the old file; publication retries that specific error at most ten times with a total backoff of 0.45 seconds, then raises. Failed publication is never ignored. Pytest stdout/stderr is drained in memory, sanitized and capped before it is stored; interrupted reports retain diagnostics without writing raw token/credential logs.
+
 ## Logical topology (original plan, optional components shown)
 ```mermaid
 flowchart TD

@@ -1,12 +1,10 @@
 """Pytest's public reporting hooks produce sanitized, real per-phase evidence."""
-import json
-import os
 import re
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 from lab.catalog import REQUIRED
+from lab.policy import write_json
 from lab.sync import lab_env
 
 
@@ -19,19 +17,6 @@ def sanitize(text, secrets=()):
         text = text.replace(secret, "[REDACTED]")
     text = re.sub(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*", "[REDACTED JWT]", text)
     return re.sub(r"(?i)Bearer\s+[A-Za-z0-9_.-]+", "Bearer [REDACTED]", text)
-
-
-def write_json(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
-            temporary = Path(output.name)
-            json.dump(value, output, ensure_ascii=True)
-        os.replace(temporary, path)
-    finally:
-        if temporary and temporary.exists():
-            temporary.unlink()
 
 
 def pytest_addoption(parser):

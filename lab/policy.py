@@ -26,13 +26,25 @@ def record_sync(success, path=STATE_FILE, clock=time.time):
     state.update(healthy=success, checked_at=now)
     if success:
         state["last_success"] = now
+    write_json(path, state)
+
+
+def write_json(path, value):
+    """Atomic JSON publication, with bounded retries for Windows readers holding the old file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as output:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
             temporary = output.name
-            json.dump(state, output)
-        os.replace(temporary, path)
+            json.dump(value, output, ensure_ascii=True)
+        for attempt in range(10):
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                if attempt == 9:
+                    raise
+                time.sleep(0.01 * (attempt + 1))
     finally:
         if temporary and os.path.exists(temporary):
             os.unlink(temporary)
