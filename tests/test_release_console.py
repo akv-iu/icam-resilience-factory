@@ -72,6 +72,13 @@ def test_evidence_redacts_jwt_bearer_and_escaped_secrets(tmp_path):
     assert "[REDACTED]" in contents
 
 
+def test_evidence_redacts_basic_credentials_next_to_the_word_bearer(tmp_path):
+    evidence = Evidence(tmp_path / "evidence.json")
+    evidence.report["detail"] = "not a bearer token-Basic dGVzdDp0ZXN0"
+    evidence.write()
+    assert "dGVzdDp0ZXN0" not in evidence.path.read_text()
+
+
 @pytest.fixture
 def console(tmp_path, monkeypatch):
     store = RunStore(tmp_path / "runs")

@@ -64,14 +64,14 @@ def give_myself_admin(access_token):
     return f"{header}.{forged}.{signature}"
 
 
-@pytest.mark.parametrize(
-    "case, path, make_headers, expected_reason",
-    [
+T03_REAL_CASES = [
         ("missing token", "/api/me", lambda a: {}, "missing_bearer_token"),
         ("ID token used as access token", "/api/me", lambda a: bearer(a["id_token"]), "InvalidAudienceError"),
         ("token edited to add admin", "/api/admin", lambda a: bearer(give_myself_admin(a["access_token"])), "InvalidSignatureError"),
-    ],
-)
+]
+
+
+@pytest.mark.parametrize("case, path, make_headers, expected_reason", T03_REAL_CASES, ids=[case[0] for case in T03_REAL_CASES])
 def test_t03_real_unacceptable_token_gets_401(api, alice, case, path, make_headers, expected_reason):
     response = api.get(path, headers=make_headers(alice))
     assert response.status_code == 401, case

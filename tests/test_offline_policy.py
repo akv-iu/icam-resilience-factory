@@ -16,7 +16,8 @@ from lab.sync import sync
     (1.999, "admin", None),
     (2, "admin", ("privileged_access_requires_healthy_sync", 403)),
     (-0.001, None, ("sync_required", 503)),
-])
+], ids=["fresh sync", "119.999 s old", "exactly 120 s old", "120.001 s old",
+        "admin, health 1.999 s", "admin, health exactly 2 s", "sync time in the future"])
 def test_policy_boundaries(tmp_path, age, role, expected):
     path = tmp_path / "state.json"
     record_sync(True, path, clock=lambda: 1000)

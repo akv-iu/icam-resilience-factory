@@ -16,6 +16,8 @@ def sanitize(text, secrets=()):
     for secret in sorted(filter(None, secrets), key=len, reverse=True):
         text = text.replace(secret, "[REDACTED]")
     text = re.sub(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*", "[REDACTED JWT]", text)
+    # Basic first: otherwise the Bearer pattern can swallow the word "Basic" and leave its value visible.
+    text = re.sub(r"(?i)\bBasic\s+[A-Za-z0-9+/=._-]+", "Basic [REDACTED]", text)
     return re.sub(r"(?i)Bearer\s+[A-Za-z0-9_.-]+", "Bearer [REDACTED]", text)
 
 

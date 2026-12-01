@@ -79,11 +79,9 @@ def test_valid_token_is_accepted(api):
     assert response.json["roles"] == ["user"]
 
 
-@pytest.mark.parametrize(
-    "case, token_or_header, expected_reason",
-    [
+T03_CASES = [
         ("missing token", None, "missing_bearer_token"),
-        ("not a bearer token", "Basic dGVzdDp0ZXN0", "missing_bearer_token"),
+        ("wrong auth scheme", "Basic dGVzdDp0ZXN0", "missing_bearer_token"),
         ("not a JWT at all", "Bearer not-a-jwt", "DecodeError"),
         ("expired 1 second ago", lambda: make_token(exp=int(time.time()) - 1), "ExpiredSignatureError"),
         ("wrong audience", lambda: make_token(aud="some-other-api"), "InvalidAudienceError"),
@@ -93,8 +91,10 @@ def test_valid_token_is_accepted(api):
         ("alg=HS256 (shared secret)", lambda: make_token(key="x" * 32, alg="HS256"), "InvalidAlgorithmError"),
         ("no expiry claim", lambda: make_token(exp=None), "MissingRequiredClaimError"),
         ("no subject claim", lambda: make_token(sub=None), "MissingRequiredClaimError"),
-    ],
-)
+]
+
+
+@pytest.mark.parametrize("case, token_or_header, expected_reason", T03_CASES, ids=[case[0] for case in T03_CASES])
 def test_t03_unacceptable_token_gets_401(api, case, token_or_header, expected_reason):
     if callable(token_or_header):
         response = call(api, "/api/me", token=token_or_header())
