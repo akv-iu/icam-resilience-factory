@@ -16,13 +16,13 @@ import httpx
 import pytest
 
 from api.app import ISSUER, create_app
-from lab.sync import ENTERPRISE_URL, lab_env
+from lab.sync import EDGE_URL, ENTERPRISE_SYNC_URL, ENTERPRISE_URL, admin_client, lab_env, sync
 
 CLIENT_ID = "icam-web"
 REDIRECT_URI = "http://localhost:5000/"
 
 
-def wait_for_keycloak(issuer):
+def wait_for_keycloak(issuer, expected_issuer=None):
     """Wait (bounded: 90 s) for a Keycloak realm; return its OIDC discovery document."""
     deadline = time.monotonic() + 90
     while True:
@@ -30,7 +30,8 @@ def wait_for_keycloak(issuer):
             response = httpx.get(f"{issuer}/.well-known/openid-configuration", timeout=3)
             if response.status_code == 200:
                 config = response.json()
-                assert config["issuer"] == issuer, f"Keycloak reports issuer {config['issuer']}, expected {issuer}"
+                expected = expected_issuer or issuer
+                assert config["issuer"] == expected, f"Keycloak reports issuer {config['issuer']}, expected {expected}"
                 return config
         except httpx.TransportError:
             pass
@@ -46,7 +47,21 @@ def oidc():
 
 @pytest.fixture(scope="session")
 def enterprise_ready():
-    return wait_for_keycloak(f"{ENTERPRISE_URL}/realms/enterprise")
+    config = wait_for_keycloak(f"{ENTERPRISE_URL}/realms/enterprise")
+    wait_for_keycloak(f"{ENTERPRISE_SYNC_URL}/realms/enterprise", expected_issuer=config["issuer"])
+    return config
+
+
+@pytest.fixture
+def hq(oidc, enterprise_ready):
+    with admin_client(ENTERPRISE_URL, "enterprise", "qa-harness", lab_env()["QA_HARNESS_SECRET"]) as client:
+        yield client
+
+
+@pytest.fixture
+def edge_admin(oidc):
+    with admin_client(EDGE_URL, "edge", "edge-sync", lab_env()["EDGE_SYNC_SECRET"]) as client:
+        yield client
 
 
 def submit_login(oidc, username, password, browser, pkce_challenge, state):
@@ -79,8 +94,9 @@ def submit_login(oidc, username, password, browser, pkce_challenge, state):
 def login(oidc):
     """Returns login(username) -> Keycloak token response, or None if Keycloak refuses the login."""
 
-    def do_login(username):
-        password = lab_env()[f"{username.upper()}_PASSWORD"]
+    def do_login(username, password=None):
+        if password is None:
+            password = lab_env()[f"{username.upper()}_PASSWORD"]
         verifier = secrets.token_urlsafe(64)  # the PKCE secret; stays here until the code swap
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         state = secrets.token_urlsafe(16)
@@ -107,5 +123,11 @@ def login(oidc):
 
 
 @pytest.fixture
-def api(oidc):
+def api(oidc, enterprise_ready):
+    sync()
     return create_app().test_client()  # real key source (edge JWKS) and real live check (edge userinfo)
+
+
+def pytest_addoption(parser):
+    parser.addoption("--sync-mode", choices=("baseline", "D01"), default="baseline",
+                     help="reference sync mode for M3 only; D01 should fail the T08 assertion")

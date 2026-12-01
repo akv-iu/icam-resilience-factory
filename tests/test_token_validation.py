@@ -16,6 +16,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from api.app import AUDIENCE, ISSUER, create_app
+from lab.policy import access_error, record_sync
 
 LAB_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 ATTACKER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -52,13 +53,16 @@ def edge_record():
 
 
 @pytest.fixture
-def api(edge_record):
+def api(edge_record, tmp_path):
     def fake_live_check(token):
         if edge_record["unreachable"]:
             raise httpx.ConnectError("edge Keycloak unreachable")
         return None if edge_record["inactive"] else {"current_roles": edge_record["current_roles"]}
 
-    return create_app(jwks_client=FakeKeycloakKeys(), live_check=fake_live_check).test_client()
+    state_file = tmp_path / "sync-state.json"
+    record_sync(True, path=state_file)
+    return create_app(jwks_client=FakeKeycloakKeys(), live_check=fake_live_check,
+                      policy_check=lambda role: access_error(role, path=state_file)).test_client()
 
 
 def call(api, path, token=None, header=None):

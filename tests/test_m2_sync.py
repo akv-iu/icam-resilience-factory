@@ -13,7 +13,7 @@ import httpx
 import jwt
 import pytest
 
-from lab.sync import EDGE_URL, ENTERPRISE_URL, admin_client, find_edge_user, lab_env, sync
+from lab.sync import find_edge_user, sync
 
 ALICE_HQ_ID = "e0000000-0000-4000-8000-00000000a11c"
 BOB_HQ_ID = "e0000000-0000-4000-8000-000000000b0b"
@@ -28,18 +28,8 @@ def claims_of(token):
     return jwt.decode(token, options={"verify_signature": False})
 
 
-@pytest.fixture(scope="module")
-def hq(oidc, enterprise_ready):
-    return admin_client(ENTERPRISE_URL, "enterprise", "qa-harness", lab_env()["QA_HARNESS_SECRET"])
-
-
-@pytest.fixture(scope="module")
-def edge_admin(oidc):
-    return admin_client(EDGE_URL, "edge", "edge-sync", lab_env()["EDGE_SYNC_SECRET"])
-
-
 @pytest.fixture(scope="module", autouse=True)
-def lab_in_sync(hq, edge_admin):
+def lab_in_sync(oidc, enterprise_ready):
     assert sync() == [], "Lab not at baseline: the edge already differs from HQ before the tests"
     yield
     assert sync() == [], "Cleanup failed: the edge differs from HQ after the tests"

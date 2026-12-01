@@ -28,3 +28,16 @@ services:
       - "[::1]:8081:8080"
     volumes:
       - ./lab/realm-enterprise.json:/opt/keycloak/data/import/realm-enterprise.json:ro
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    depends_on:
+      - enterprise
+    ports:
+      - "127.0.0.1:8082:8082" # sync traffic only
+      - "[::1]:8082:8082"
+      - "127.0.0.1:8474:8474" # local test controls; never expose to public users
+      - "[::1]:8474:8474"
+    volumes:
+      - ./lab/toxiproxy.json:/config/toxiproxy.json:ro

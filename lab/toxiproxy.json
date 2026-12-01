@@ -1,0 +1,8 @@
+[
+  {
+    "name": "enterprise-sync",
+    "listen": "0.0.0.0:8082",
+    "upstream": "enterprise:8080",
+    "enabled": true
+  }
+]

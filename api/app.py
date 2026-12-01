@@ -8,11 +8,19 @@ AND the current record both have it.
 Bad, missing or no-longer-active credentials: 401. Good token but wrong role: 403.
 """
 import os
+import sys
 from functools import wraps
+from pathlib import Path
 
 import httpx
 import jwt
 from flask import Flask, jsonify, request
+
+# Preserve the original script entry point when importing the shared lab policy.
+if __name__ == "__main__" and __package__ is None:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from lab.policy import access_error
 
 ISSUER = os.environ.get("ICAM_ISSUER", "http://localhost:8080/realms/edge")
 AUDIENCE = os.environ.get("ICAM_AUDIENCE", "icam-api")
@@ -33,7 +41,7 @@ def edge_userinfo(token):
     return response.json()
 
 
-def create_app(jwks_client=None, live_check=edge_userinfo):
+def create_app(jwks_client=None, live_check=edge_userinfo, policy_check=access_error):
     """Build the app. Tests pass fakes; normally it's the edge Keycloak's real JWKS and userinfo."""
     app = Flask(__name__)
     # Downloads Keycloak's public keys and caches them for 5 minutes. An unknown key ID
@@ -82,6 +90,9 @@ def create_app(jwks_client=None, live_check=edge_userinfo):
                 roles = [r for r in token_roles if r in current.get("current_roles", [])]
                 if role and role not in roles:
                     return jsonify(error="insufficient_role", required_role=role), 403
+                if denied := policy_check(role):
+                    reason, status = denied
+                    return jsonify(error="sync_policy_denied", reason=reason), status
                 return view(claims, roles)
 
             return wrapper

@@ -8,12 +8,12 @@ Roadmap v2 (owner decision 2026-11-30): four milestones; see SPEC.md "Scope".
 |---|---|---|
 | Planning | Complete | Research, spec, lab policy and test plan drafted |
 | 1 Identity fundamentals | Complete (owner approved 2026-11-30; Codex review and hands-on exercise skipped by owner choice) | 21/21 tests passed 2026-11-30 (entry below) |
-| 2 Enterprise → edge sync | Implemented; awaiting owner approval | 29/29 tests passed 2026-11-30 (entry below) |
-| 3 DDIL outage + revocation + D01 | Not started | — |
+| 2 Enterprise → edge sync | Complete; owner authorized M3 on 2026-11-30 | 29/29 tests passed 2026-11-30 (entry below) |
+| 3 DDIL outage + revocation + D01 | Implemented and locally verified; awaiting owner review | 52/52 baseline tests passed; D01 produced the intended T08 failure (entry below) |
 | 4 Results page, gate, demo | Not started | — |
 
 ## Milestone 1 entry
-- **Date / milestone / commit:** 2026-11-30 / M1 / not committed yet (owner to review the diff, then commit).
+- **Date / milestone / commit:** 2026-11-30 / M1 / implementation committed with M2 in `6df53f4`; documentation in `4bbd1ee`.
 - **What changed and why:**
   - One Keycloak (realm `icam`) in Docker Compose. Owner decision 2026-11-30: k3d/Helm deferred to keep M1 light.
   - Users alice (`user`) and bob (`user` + `admin`) with fixed IDs. Public client `icam-web` with PKCE S256 required, password grant off, and an audience mapper adding `icam-api`. 60 s access tokens. The issuer is pinned with `KC_HOSTNAME`.
@@ -47,7 +47,7 @@ Roadmap v2 (owner decision 2026-11-30): four milestones; see SPEC.md "Scope".
 - **Next milestone explicitly approved?** Yes (owner, 2026-11-30: "move ahead ... do milestone 2"; read as approval of roadmap v2).
 
 ## Milestone 2 entry
-- **Date / milestone / commit:** 2026-11-30 / M2 / not committed yet (M1 and M2 changes are both uncommitted in the working tree).
+- **Date / milestone / commit:** 2026-11-30 / M2 / implementation in `6df53f4`; documentation in `4bbd1ee`.
 - **What changed and why:**
   - Compose runs two Keycloaks: `enterprise` (8081, authoritative) and `edge` (8080). The M1 realm was renamed `icam` → `edge`.
   - The enterprise realm has groups `field-operators` and `mission-admins`, and service accounts `edge-sync` (view-users) and `qa-harness` (view+manage users, used by the tests).
@@ -80,7 +80,40 @@ Roadmap v2 (owner decision 2026-11-30): four milestones; see SPEC.md "Scope".
 - **AI review findings and resolution:** Codex review not run (owner choice).
 - **My mental model in my own words:** (owner to write)
 - **Checkpoint answers / gaps:** (owner to write)
-- **Next milestone explicitly approved?** No
+- **Next milestone explicitly approved?** Yes: owner requested "push the code to github and start 3" on 2026-11-30.
+
+## Milestone 3 entry
+- **Date / milestone / branch:** 2026-11-30 / M3 / `milestone-3` (branched from `4bbd1ee`). The M1/M2 branch was pushed to the new private `akv-iu/icam-resilience-factory` GitHub repository at the owner's request. `.env` and generated artifacts remain ignored.
+- **What changed and why:**
+  - Added pinned Toxiproxy 2.12.0 with a fixed enterprise-sync proxy on localhost:8082 and local-only control port 8474. All sync HTTP requests use the proxy; direct HQ access remains solely for QA/admin operations. Both IPv4 and IPv6 ports bind only to loopback.
+  - Added a two-second sync watcher, bounded HTTP requests, client cleanup, and an atomically replaced local status file. Failed attempts remain errors and never advance the successful-sync timestamp.
+  - Enforced the documented policy: ordinary access requires successful sync age <120s; admin additionally needs healthy sync age <2s. Missing/corrupt/future-dated status fails closed. Browser explanations now distinguish policy denial from missing roles or unreachable edge services.
+  - Added T05–T09 outage scenarios, policy boundaries, real offline token expiry, measured latency and repeated-interruption recovery. The real watcher subprocess is stopped, proxy restored and baseline sync verified in fixture cleanup.
+  - Added allowlisted reference mode D01, which deliberately ignores role removals. The identical T08 assertion is used for baseline and D01; it is never marked xfail. No public fault/control endpoints or new Python dependencies were added.
+  - Shared HQ/edge test clients now live in fixtures that close them and acquire fresh service tokens per test; the real-expiry test exceeds one service token's lifetime.
+- **Commands run and actual results:**
+  - `docker compose up -d`: both Keycloaks and `ghcr.io/shopify/toxiproxy:2.12.0` started; `docker compose ps` showed loopback-only bindings.
+  - `.venv\Scripts\python.exe lab\sync.py`: `Sync reference mode: baseline` then `Edge already matches enterprise: no changes.`
+  - `.venv\Scripts\python.exe -m pytest tests\test_token_validation.py tests\test_offline_policy.py -q`: **35 passed in 0.51s**.
+  - `.venv\Scripts\python.exe -m pytest tests\test_m1_keycloak.py tests\test_m2_sync.py tests\test_m3_outage.py -q -k 'not expired_real_token' --junitxml=artifacts/m3-first.xml`: **16 passed, 1 deselected in 52.45s**. This preliminary run explicitly omitted the real expiry wait.
+  - `.venv\Scripts\python.exe -m pytest -q -rA --junitxml=artifacts/m3-baseline.xml`: **52 passed in 105.23s**, exit 0 (35 fast checks, 10 earlier integration checks, 7 M3 checks). No skips or deselections in the full run.
+  - Baseline T08: old still-valid admin token denied after **2.113s** recovery. Baseline T09: disabled account denied after **2.033s** recovery. Both were below the 15s lab deadline, with token expiry explicitly excluded as the reason.
+  - Real Keycloak expiry during a confirmed outage: waited **58.211s** after the cut, then API returned 401 `ExpiredSignatureError`. The token had a 60s TTL; part elapsed before the wait began.
+  - `.venv\Scripts\python.exe -m pytest tests\test_m3_outage.py::test_t08_revocation_during_outage_denies_old_admin_token --sync-mode D01 -q --junitxml=artifacts/m3-D01.xml`: **1 failed in 5.93s**, exit 1. Exact assertion: `T08: revoked admin privilege survived reconnection`, actual **200**, expected **403**. This is successful defect detection, not a passing reference build. Fixture teardown had no errors.
+  - Post-D01 baseline T08 rerun (`-q --junitxml=artifacts/m3-post-D01.xml`): **1 passed in 5.76s**. A subsequent one-shot sync reported no changes.
+  - After clarifying D01's no-change CLI message, repeated the defect check: **1 failed in 5.69s**, same 200-vs-403 assertion; final baseline T08: **1 passed in 5.79s**. These latest two runs are the retained D01/post-D01 JUnit files.
+  - Real-server smoke using a bounded Python subprocess/HTTP check: `python api/app.py` started successfully; `/` returned 200 and included policy explanations; unauthenticated `/api/me` returned 401 `missing_bearer_token`. The smoke server was stopped afterward.
+  - `docker compose down` and `docker compose ps`: all three lab containers and the project network removed; no lab containers remained. `git check-ignore` confirmed `.env` and JUnit artifacts are excluded; `git diff --check` reported no whitespace errors.
+- **Evidence:** local git-ignored JUnit files `artifacts/m3-baseline.xml`, `artifacts/m3-D01.xml`, plus per-scenario watcher logs. JUnit records timestamps, durations, captured measurements and the actual D01 assertion failure; no credentials or access tokens are intentionally logged.
+- **Implementation review:** checked sync call sites, policy boundaries, failure-state handling, proxy routing, role-vs-policy denial reasons and cleanup. No independent reviewer was used.
+- **Not tested / limits:**
+  - Freshness boundaries use an injected policy clock rather than a real 120s wait. JWT expiry uses real time and real Keycloak keys.
+  - Integration API calls remain in-process Flask calls. A browser regression walkthrough has not been repeated for M3.
+  - Single-host status timestamps use the host's epoch clock; this is not distributed clock coordination. Future/inconsistent timestamps fail closed.
+  - One watcher/test run at a time. Keycloak writes remain non-transactional across users; baseline retries converge and failures cannot advance freshness. The 1000-user scan limit and lack of rename propagation remain.
+  - Stale-revision/D02 testing, result history, computed release gate, recorded-run UI, CI automation and video are not implemented. A passing M3 baseline is not a completed product release verdict.
+- **My mental model / checkpoint answers:** owner to write.
+- **Next milestone explicitly approved?** No. M4 was not started.
 
 ## Entry template
 - Date / milestone / commit:

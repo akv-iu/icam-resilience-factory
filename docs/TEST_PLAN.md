@@ -1,8 +1,9 @@
 # Risk-based test plan
 
 Status (2026-11-30):
-- **Implemented and passing:** T01–T03 (Milestone 1) and T04 (Milestone 2).
-- **Implemented without an outage:** the baseline "no outage" halves of T08 (role revoked at HQ → old edge token denied admin after sync) and T09 (disabled at HQ → old token and new login refused after sync). Milestone 3 adds the outage.
+- **Implemented:** T01–T04, T05–T09 including verified outages, and a bounded latency/repeated-interruption subset of R06. M2's no-outage T08/T09 controls remain.
+- **T11 split:** M3 runs the identical T08 assertion on baseline and D01 with actual JUnit evidence; the computed gate and results console remain M4. A D01 run must FAIL, not xfail or pass.
+- **Timing:** freshness thresholds use an injected policy clock without altering JWT validation. Real Keycloak token expiry is also tested with a real wait during an outage.
 - **Optional under roadmap v2:** D02, T10 and T12.
 - **Evidence:** docs/PROGRESS.md.
 

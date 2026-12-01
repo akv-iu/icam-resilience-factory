@@ -168,10 +168,18 @@
   }
 
   function explain(status, body) {
+    if (body.error === "sync_policy_denied") {
+      const reasons = {
+        sync_required: "Run a successful enterprise sync before using the API.",
+        sync_freshness_expired: "The 120-second sync freshness limit has expired. Access resumes after a successful sync.",
+        privileged_access_requires_healthy_sync: "Admin access requires a healthy sync confirmed within the last 2 seconds.",
+      };
+      return reasons[body.reason] ?? body.reason;
+    }
     if (status === 200) return "Allowed: the token is valid and the role is sufficient.";
     if (status === 403) return `Forbidden: the API knows who you are, but the "${body.required_role}" role is missing from your token or from the edge's current record.`;
     if (status === 401) return `Rejected: ${REASONS[body.reason] ?? body.reason}.`;
-    if (status === 503) return "The API can't reach Keycloak to fetch its signing keys.";
+    if (status === 503) return "The API can't reach the edge identity provider for signing keys or current user state.";
     return `Unexpected response (${status}).`;
   }
 
