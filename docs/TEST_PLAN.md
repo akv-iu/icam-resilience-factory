@@ -1,0 +1,32 @@
+# Risk-based test plan
+
+Status: planned, not executed. Requirements map to SPEC.md; expected behavior refers to the explicit lab policy in ARCHITECTURE.md. Use only synthetic identities and controlled local services. Baseline test outcomes are not known until execution.
+
+## Core scenarios
+| ID / req | Priority | Setup and action | Expected assertion |
+|---|---|---|---|
+| T01 / R01 | Critical | Enrolled ordinary user logs in via OIDC; request protected API | Valid access token; 200 and correct subject |
+| T02 / R01 | Critical | Ordinary user requests admin-only resource | 403; no protected payload |
+| T03 / R01,R03 | Critical | Missing, expired, invalid-signature or wrong-audience token (parameterized) | 401; no protected payload |
+| T04 / R02 | High | Provision synthetic user/group, map identity and sync twice | One stable subject, correct mapped group; no duplicates |
+| T05 / R03,R04 | Critical | Confirm healthy baseline, cut sync proxy, establish NEW local login before freshness deadline | Login via edge succeeds; ordinary resource allowed; upstream unreachable independently verified |
+| T06 / R04 | Critical | Known offline state; privileged request, unknown or disabled local user | Privileged action denied; unknown/disabled users cannot access |
+| T07 / R04 | Critical | Advance policy clock past freshness bound; valid local token | Protected access denied until successful sync (test threshold boundaries separately) |
+| T08 / R05 | Critical | Revoke admin privilege centrally during outage; reconnect and observe | Within 15s of verified reconnect, edge state reflects revocation; old still-valid edge token denied admin (mint fresh pre-apply token as needed to isolate revocation from expiry) |
+| T09 / R02,R05 | Critical | Deactivate enterprise user during outage; reconnect | Edge deactivated within deadline; existing valid token denied; new login denied |
+| T10 / R06 | High | Introduce latency and repeated proxy interruptions; replay duplicate and stale revision | No stale revision overwrites committed state; retry bounded; freshness not advanced by failed sync |
+| T11 / R07,R09,R12 | Critical | Run same critical tests on clean vs intentionally faulty sync mode | Baseline meets policy; fault produces expected failing assertion and BLOCKED gate; sanitized evidence present |
+| T12 / R08,R09,R10,R11 | High | Interrupt worker or make lab unavailable; inspect run and reset | ERROR/not-ready rather than pass; cleanup/timeout; console and CI accurately report status |
+
+## Seeded defects (reference lab only)
+- D01: deliberately ignore a role removal during sync. T08 must catch stale privilege after reconnect.
+- D02: deliberately allow stale revision to overwrite committed state. T10 must detect state regression.
+Implement as isolated fault modes, with baseline default and clear UI label. Do not weaken token validation or expose any real credentials. If a fault is not detected, report it as a harness gap, not a successful demo. Each mode gets identical input data and policy.
+
+## Execution and evidence
+Use Pytest fixtures to seed/reset users and group membership; bounded polling rather than arbitrary sleeps; proxy restore in finally; verify network interruption by probe; capture UTC timestamps, elapsed time, build/config revision, requirement ID, expected/actual, redacted HTTP status/body snippets, before/after identity state and cleanup status. Keep access tokens, secrets and personal data out of logs. Parameterize meaningful boundaries. Test setup failures should be distinct from product behavior failures.
+
+Gate = READY only when all required cases executed and passed, cleanup verified, no critical assertion failures or harness errors. Missing/skipped mandatory cases = NOT READY. FAIL assertion = BLOCKED. ERROR infrastructure = INCONCLUSIVE (not shippable). Exact statuses and counts reflect real execution.
+
+## Additional tests if time permits
+OIDC login via Playwright; token issuer/key rotation; duplicate task submission; edge pod restart and persisted sync state; rollout readiness; audit event survival; UI empty/error states; SCIM PATCH contract and group membership removal. Explicitly mark unsupported scenarios. Do not claim full compliance or complete coverage.
