@@ -1,6 +1,12 @@
 # Risk-based test plan
 
-Status: planned, not executed. Requirements map to SPEC.md; expected behavior refers to the explicit lab policy in ARCHITECTURE.md. Use only synthetic identities and controlled local services. Baseline test outcomes are not known until execution.
+Status (2026-11-30):
+- **Implemented and passing:** T01–T03 (Milestone 1) and T04 (Milestone 2).
+- **Implemented without an outage:** the baseline "no outage" halves of T08 (role revoked at HQ → old edge token denied admin after sync) and T09 (disabled at HQ → old token and new login refused after sync). Milestone 3 adds the outage.
+- **Optional under roadmap v2:** D02, T10 and T12.
+- **Evidence:** docs/PROGRESS.md.
+
+Requirements map to SPEC.md; expected behavior refers to the explicit lab policy in ARCHITECTURE.md. Use only synthetic identities and controlled local services. Baseline test outcomes are not known until execution.
 
 ## Core scenarios
 | ID / req | Priority | Setup and action | Expected assertion |

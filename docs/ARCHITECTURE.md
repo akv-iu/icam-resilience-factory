@@ -1,6 +1,8 @@
 # Architecture and lab contract
 
-## Logical topology
+**Roadmap v2 (owner decision 2026-11-30), as built through Milestone 2:** Docker Compose runs two independent Keycloaks: `enterprise` (port 8081, authoritative) and `edge` (port 8080, where people log in), bound to this computer only. `lab/sync.py` copies people, enabled status and group→role mappings from enterprise to edge, using least-privilege service accounts. Edge accounts are matched by the `enterprise_id` attribute, and passwords are never copied. The edge API validates the token locally, then calls the edge's standard OIDC userinfo endpoint for the user's current state (`current_roles`, or 401 when disabled or the session has ended). It holds no admin credentials. Celery/RabbitMQ/Postgres and k3d/Helm below are optional extras, not MVP. Toxiproxy (Milestone 3) runs in Compose.
+
+## Logical topology (original plan)
 ```mermaid
 flowchart TD
   UI[Next.js console] --> API[Flask control API]

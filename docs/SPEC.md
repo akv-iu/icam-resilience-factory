@@ -23,6 +23,8 @@ A QA engineer selects a baseline or seeded-fault reference build and a predefine
 | R12 | Prove detection with at least two deliberately seeded defects in our reference system |
 
 ## Scope
+**Roadmap v2 (owner decision 2026-11-30):** four milestones: (1) identity basics, (2) enterprise + edge with a simple sync, (3) Toxiproxy outage + revocation tests + seeded defect D01, (4) results page with baseline vs faulty build, release gate, evidence and video. Optional if time allows: SCIM, revision numbers/D02/T10, Celery/RabbitMQ/Postgres run queue (R08 and T12), Next.js, k3d/Helm (R11), public live demo. Where this section conflicts with older text below, roadmap v2 wins.
+
 One enterprise Keycloak, one edge Keycloak, simple metadata sync service and one protected API. Separate credentials enrolled independently in both lab realms; no password replication. Real user/group SCIM API if validated; explicit group-to-role mapping, separate sync adapter as needed. A stable baseline and two faulty reference modes only; use fixed allowlisted modes and never weaken a public production service. No arbitrary URLs, external scanning, custom cryptography, production IdP, multi-tenancy, LLM test judge, service mesh or Kubernetes operator. LDAP, SAML, Vault/PKI, extra providers are deferred.
 
 ## Demo interface
