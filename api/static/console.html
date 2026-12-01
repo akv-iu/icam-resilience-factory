@@ -3,37 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Release console · ICAM Resilience Factory</title>
+  <title>QA Factory · ICAM Resilience Factory</title>
   <link rel="stylesheet" href="/static/console.css">
   <script src="/static/console.js" defer></script>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="/console">ICAM <span>Resilience Factory</span></a><nav aria-label="Project"><a href="/">Identity test bench</a><span class="local">Local synthetic lab</span></nav></header>
+<header class="topbar"><a class="brand" href="/console">ICAM <span>Resilience Factory</span></a><nav aria-label="Project"><a href="/">Try logging in yourself</a><span class="local">Local synthetic lab</span></nav></header>
 <main>
-  <div class="intro"><div><p class="eyebrow">Release validation</p><h1>Prove access survives disruption.</h1><p class="muted">Inspect real assertions, compare reference builds, and make an evidence-based release decision.</p></div><span class="scope">Independent reference lab</span></div>
+  <div class="intro">
+    <div>
+      <p class="eyebrow">Automated QA factory</p>
+      <h1>Can people still get in, and can revoked people stay out, when the network fails?</h1>
+      <p class="muted lead">This factory tests an identity system used at a field base that can lose its link to headquarters. Press one button and it automatically logs users in, cuts the network, revokes access at headquarters, reconnects, and checks 52 expectations. Then it decides whether the build is safe to release.</p>
+    </div>
+  </div>
+
+  <ol class="how" aria-label="How it works">
+    <li><span class="how-n" aria-hidden="true">1</span><div><strong>Choose a build</strong><p>The good build, or a faulty one with a planted bug.</p></div></li>
+    <li><span class="how-n" aria-hidden="true">2</span><div><strong>Run the checks</strong><p>52 automated checks, about 2 minutes, no manual steps.</p></div></li>
+    <li><span class="how-n" aria-hidden="true">3</span><div><strong>Read the verdict</strong><p>Ship or block, with step-by-step evidence for every check.</p></div></li>
+  </ol>
+
   <div class="layout">
     <div class="workspace">
       <section class="card verdict-card" aria-labelledby="verdict-heading">
-        <div class="row"><h2 id="verdict-heading">Release-v1 verdict</h2><span id="source" class="tag">No saved run selected</span></div>
+        <div class="row"><h2 id="verdict-heading">Release verdict</h2><span id="source" class="tag">No run selected</span></div>
         <div id="verdict" class="verdict" data-gate="none">No evidence yet</div>
-        <p id="reason" class="muted">Start a baseline run. Results appear only after actual test execution.</p>
+        <p id="reason" class="muted">Choose a build on the right and press Run. Results appear only after the checks really execute.</p>
         <p id="phase" class="phase" role="status" aria-live="polite"></p>
         <div class="metrics" aria-label="Observed test outcomes">
           <div><strong id="passed">—</strong><span>Passed</span></div><div><strong id="failed">—</strong><span>Failed</span></div><div><strong id="errors">—</strong><span>Errors</span></div><div><strong id="skipped">—</strong><span>Skipped</span></div>
         </div>
         <div class="row meta"><span id="completion">No measured results</span><span id="cleanup">Cleanup not measured</span></div>
-        <details class="metadata"><summary>Run metadata and reproduction</summary><dl id="metadata"></dl><a id="download" hidden>Download sanitized evidence</a></details>
+        <details class="metadata"><summary>Run details and how to reproduce</summary><dl id="metadata"></dl><a id="download" hidden>Download the evidence (JSON)</a></details>
       </section>
-      <section class="card" aria-labelledby="compare-heading"><div class="row"><h2 id="compare-heading">Baseline versus D01</h2><span class="tag">Same suite · same policy · same source</span></div><div id="comparison" class="comparison"><p class="muted">Complete both reference runs to compare their measured outcomes.</p></div></section>
-      <section class="card" aria-labelledby="cases-heading"><div class="row"><div><h2 id="cases-heading">What the factory tested</h2><p class="muted">Each tile is a risk scenario. Click one to replay its recorded steps: who acted, what was expected, what was observed.</p></div><label class="filter">Show <select id="filter"><option value="all">All checks</option><option value="failed">Failures and errors</option><option value="T08">T08 · role revocation</option></select></label></div><div id="scenario-map" class="scenario-map" aria-label="Scenario overview"></div><div id="cases" class="cases"><p class="empty">No checks have executed for the selected run.</p></div></section>
+
+      <section class="card" aria-labelledby="compare-heading">
+        <div class="row"><div><h2 id="compare-heading">Does the suite catch a real bug?</h2><p class="muted">The same 52 checks run on the good build and on a faulty build where revoked admins keep their access. A useful test suite passes one and blocks the other.</p></div></div>
+        <div id="comparison" class="comparison"><p class="muted">Run both builds to compare them here.</p></div>
+      </section>
+
+      <section class="card" aria-labelledby="cases-heading">
+        <div class="row"><div><h2 id="cases-heading">What the factory tested</h2><p class="muted">Each tile is one risk. <strong>Click a tile</strong> to replay its test step by step: who acted, what was expected, and what actually happened. Red marks the step that broke.</p></div><label class="filter">Show <select id="filter"><option value="all">All checks</option><option value="failed">Only failures</option><option value="T08">Revoked admin (T08)</option></select></label></div>
+        <div id="scenario-map" class="scenario-map" aria-label="Scenario overview"></div>
+        <div id="cases" class="cases"><p class="empty">No checks have run for the selected build yet.</p></div>
+      </section>
     </div>
+
     <aside>
-      <section class="card setup" aria-labelledby="start-heading"><p class="eyebrow">Controlled experiment</p><h2 id="start-heading">Run the release suite</h2><p class="muted">Uses the fixed localhost lab. Each run resets Alice, Bob and reserved QA fixtures.</p><label for="mode">Reference build</label><select id="mode"><option value="baseline">Baseline · expected to pass</option><option value="D01">D01 · deliberately ignores role removal</option></select><p class="small" id="suite-count">Mandatory cases are defined by the release-v1 contract.</p><button id="start" class="primary">Start run</button><p id="notice" role="status" aria-live="polite" class="small">Start Docker Compose first. Stop manual sync watchers.</p><div class="policy"><div><span>Ordinary freshness</span><strong>&lt;120 seconds</strong></div><div><span>Admin sync health</span><strong>&lt;2 seconds</strong></div><div><span>Recovery deadline</span><strong>≤15 seconds</strong></div></div><p class="small">One active run. A full suite includes a real token-expiry wait and typically takes about two minutes.</p></section>
-      <section class="card" aria-labelledby="history-heading"><div class="row"><h2 id="history-heading">Run history</h2><button id="refresh" class="quiet">Refresh</button></div><p class="small">Saved real executions remain readable when the lab is stopped.</p><div id="history" class="history"><p class="empty">No saved runs.</p></div></section>
-      <section class="legend"><h2>Read the decision</h2><p><b>READY</b> All required checks passed; cleanup verified.</p><p><b>BLOCKED</b> A required assertion failed.</p><p><b>INCONCLUSIVE</b> Infrastructure, harness or cleanup error.</p><p><b>NOT READY</b> Running, missing or skipped mandatory checks.</p><p class="small">Scope: the documented lab policy and release-v1 suite. Revision ordering/D02, Kubernetes and production compliance are outside this verdict.</p></section>
+      <section class="card setup" aria-labelledby="start-heading">
+        <p class="eyebrow">Start here</p>
+        <h2 id="start-heading">Run the factory</h2>
+        <label for="mode">1. Choose a build</label>
+        <select id="mode"><option value="baseline">Good build: should be READY</option><option value="D01">Faulty build: revoked admins keep access (should be BLOCKED)</option></select>
+        <p class="small" id="suite-count">52 automated checks.</p>
+        <p class="step-label">2. Run it</p>
+        <button id="start" class="primary">Run the checks</button>
+        <p id="notice" role="status" aria-live="polite" class="small">Needs the local lab running (docker compose up -d).</p>
+        <details class="rules"><summary>The rules being tested</summary><div class="policy"><div><span>Trust local data offline for</span><strong>&lt;120 s</strong></div><div><span>Admin needs a sync within</span><strong>&lt;2 s</strong></div><div><span>Catch up after reconnect within</span><strong>≤15 s</strong></div></div></details>
+      </section>
+      <section class="card" aria-labelledby="history-heading"><div class="row"><h2 id="history-heading">Past runs</h2><button id="refresh" class="quiet">Refresh</button></div><p class="small">Click one to view it. Saved results stay readable even when the lab is off.</p><div id="history" class="history"><p class="empty">No saved runs.</p></div></section>
+      <section class="legend"><h2>How to read the verdict</h2><p><b class="g-ready">READY</b> Every check passed and the lab was cleaned up. Safe to ship.</p><p><b class="g-blocked">BLOCKED</b> A check found a real problem. Don't ship.</p><p><b class="g-inconclusive">INCONCLUSIVE</b> The lab or test setup broke, so there's no verdict. Never counted as a pass.</p><p><b class="g-notready">NOT READY</b> Still running, or some checks didn't run.</p><p class="small">Scope: this local reference lab and its documented policy, not a production system.</p></section>
     </aside>
   </div>
-  <footer>QA evidence comes first. D01 must remain blocked when the harness detects its seeded defect.</footer>
+  <footer>Independent reference lab with synthetic users. A faulty build must stay BLOCKED; if it didn't, that would be a gap in the tests.</footer>
 </main>
 </body>
 </html>

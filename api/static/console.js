@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const terminal = run => !["queued", "running"].includes(run.status);
 const node = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
 const measured = seconds => `${Number(seconds).toFixed(2)} s`;
+const buildName = mode => mode === "D01" ? "Faulty build (D01)" : "Good build";
 let history = [], selected = location.hash.slice(1), detail = null, lastCases = "", polling = false;
 
 async function request(path, options) {
@@ -18,7 +19,7 @@ function renderHistory() {
     const button = node("button"); button.type = "button"; button.dataset.run = run.id;
     button.className = run.id === selected ? "selected" : "";
     button.setAttribute("aria-pressed", String(run.id === selected));
-    button.append(node("strong", `${run.mode} · ${run.gate}`), node("small", `${new Date(run.created_at).toLocaleString()} · ${run.status}`));
+    button.append(node("strong", `${buildName(run.mode)} · ${run.gate}`), node("small", `${new Date(run.created_at).toLocaleString()} · ${run.status}`));
     button.addEventListener("click", () => { selected = run.id; location.hash = selected; lastCases = ""; refresh(); });
     return button;
   }));
@@ -32,11 +33,11 @@ function renderComparison() {
   const baseline = anchor?.mode === "baseline" ? anchor : history.find(r => r.mode === "baseline" && terminal(r) && same(r));
   const faulty = anchor?.mode === "D01" ? anchor : baseline && history.find(r => r.mode === "D01" && terminal(r) && r.suite === baseline.suite && r.source_digest === baseline.source_digest && r.policy_digest === baseline.policy_digest);
   const box = $("comparison"); box.replaceChildren();
-  if (!baseline || !faulty) { box.append(node("p", "Complete baseline and D01 on the same source, policy and suite to compare saved real runs.", "empty")); return; }
+  if (!baseline || !faulty) { box.append(node("p", "Run both the good build and the faulty build (same code and rules) to compare them here.", "empty")); return; }
   for (const run of [baseline, faulty]) {
     const item = node("article");
-    item.append(node("p", `${run.mode} · recorded real run`), node("strong", run.gate), node("p", `${run.counts.passed} passed · ${run.counts.failed} failed · ${run.counts.error} errors`), node("p", `${measured(run.elapsed_seconds)} · cleanup ${run.cleanup_verified ? "verified" : "unverified"}`));
-    const button = node("button", "Inspect evidence", "quiet");
+    item.append(node("p", `${buildName(run.mode)} · recorded run`), node("strong", run.gate), node("p", `${run.counts.passed} passed · ${run.counts.failed} failed · ${run.counts.error} errors`), node("p", `${measured(run.elapsed_seconds)} · cleanup ${run.cleanup_verified ? "verified" : "unverified"}`));
+    const button = node("button", "View this run", "quiet");
     button.addEventListener("click", () => { selected = run.id; location.hash = selected; lastCases = ""; refresh(); });
     item.append(button); box.append(item);
   }
@@ -172,11 +173,11 @@ function renderCases() {
 
 function renderDetail(run) {
   detail = run; $("verdict").textContent = run.gate; $("verdict").dataset.gate = run.gate;
-  $("source").textContent = `${run.mode} · ${terminal(run) ? "Recorded real run" : "Live execution"}`;
+  $("source").textContent = `${buildName(run.mode)} · ${terminal(run) ? "recorded run" : "running now"}`;
   $("reason").textContent = run.reason; $("phase").textContent = `${run.status} · ${run.phase}`;
   for (const [id, key] of [["passed", "passed"], ["failed", "failed"], ["errors", "error"], ["skipped", "skipped"]]) $(id).textContent = run.counts[key];
   const completed = ["passed", "failed", "error", "skipped"].reduce((sum, key) => sum + run.counts[key], 0);
-  $("completion").textContent = `${completed}/${run.expected_count} required checks completed${run.elapsed_seconds === undefined ? "" : ` · ${measured(run.elapsed_seconds)}`}`;
+  $("completion").textContent = `${completed} of ${run.expected_count} checks done${run.elapsed_seconds === undefined ? "" : ` · ${measured(run.elapsed_seconds)}`}`;
   $("cleanup").textContent = `Cleanup ${run.cleanup_verified === null ? "pending" : run.cleanup_verified ? "verified" : "unverified"}`;
   $("metadata").replaceChildren();
   for (const [label, value] of [["Run", run.id], ["Build", `${run.mode} · ${run.revision}${run.working_tree_dirty ? " (working tree changes recorded)" : ""}`], ["Source SHA-256", run.source_digest], ["Policy", run.policy], ["Policy SHA-256", run.policy_digest], ["Suite", run.suite], ["Network", run.network_profile], ["Started (UTC)", run.started_at || "Queued"], ["Finished (UTC)", run.finished_at || "Pending"], ["Reproduce", run.reproduction]]) $("metadata").append(node("dt", label), node("dd", value));
@@ -192,20 +193,20 @@ async function refresh() {
   polling = true;
   try {
     const response = await request("/api/runs"); history = response.runs;
-    $("suite-count").textContent = `${response.expected_count} mandatory checks · fixed release-v1 suite`;
+    $("suite-count").textContent = `${response.expected_count} automated checks, about 2 minutes.`;
     const active = history.find(run => run.lab_locked || !terminal(run));
     $("start").disabled = Boolean(active); $("mode").disabled = Boolean(active);
-    $("start").textContent = active ? "Run in progress…" : "Start run";
+    $("start").textContent = active ? "Running… (about 2 minutes)" : "Run the checks";
     if (!selected && history.length) selected = active?.id || history[0].id;
     renderHistory(); renderComparison();
     if (selected) renderDetail(await request(`/api/runs/${selected}`));
-    $("notice").textContent = active ? "One run owns the lab. Waiting for completion and verified cleanup." : "Start Docker Compose first. Stop manual sync watchers.";
+    $("notice").textContent = active ? "A run is in progress. Watch the tiles fill in below." : "Needs the local lab running (docker compose up -d).";
   } catch (error) { $("notice").textContent = `Could not load run evidence: ${error.message}`; }
   finally { polling = false; }
 }
 
 $("start").addEventListener("click", async () => {
-  $("start").disabled = true; $("notice").textContent = "Starting the controlled local experiment…";
+  $("start").disabled = true; $("notice").textContent = "Starting… the factory is resetting the lab.";
   try {
     const run = await request("/api/runs", {method: "POST", headers: {"Content-Type": "application/json", "X-ICAM-Console": "1"}, body: JSON.stringify({mode: $("mode").value})});
     selected = run.id; location.hash = selected; lastCases = ""; renderDetail(run);
