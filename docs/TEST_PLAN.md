@@ -2,7 +2,7 @@
 
 Status (2026-11-30):
 - **Implemented:** T01–T04, T05–T09 including verified outages, and a bounded latency/repeated-interruption subset of R06. M2's no-outage T08/T09 controls remain.
-- **T11 split:** M3 runs the identical T08 assertion on baseline and D01 with actual JUnit evidence; the computed gate and results console remain M4. A D01 run must FAIL, not xfail or pass.
+- **T11 implemented in M4:** the fixed release-v1 suite runs on baseline and D01, records sanitized phase/step evidence, verifies cleanup and computes READY/BLOCKED/INCONCLUSIVE/NOT READY. A D01 run must FAIL, not xfail or pass. M3's JUnit reproduction commands remain available.
 - **Timing:** freshness thresholds use an injected policy clock without altering JWT validation. Real Keycloak token expiry is also tested with a real wait during an outage.
 - **Optional under roadmap v2:** D02, T10 and T12.
 - **Evidence:** docs/PROGRESS.md.
@@ -34,6 +34,10 @@ Implement as isolated fault modes, with baseline default and clear UI label. Do 
 Use Pytest fixtures to seed/reset users and group membership; bounded polling rather than arbitrary sleeps; proxy restore in finally; verify network interruption by probe; capture UTC timestamps, elapsed time, build/config revision, requirement ID, expected/actual, redacted HTTP status/body snippets, before/after identity state and cleanup status. Keep access tokens, secrets and personal data out of logs. Parameterize meaningful boundaries. Test setup failures should be distinct from product behavior failures.
 
 Gate = READY only when all required cases executed and passed, cleanup verified, no critical assertion failures or harness errors. Missing/skipped mandatory cases = NOT READY. FAIL assertion = BLOCKED. ERROR infrastructure = INCONCLUSIVE (not shippable). Exact statuses and counts reflect real execution.
+
+M4's mandatory release-v1 contract is in `lab/catalog.py` (52 M1–M3 cases). Gate/runner/redaction/video controls live in `tests/test_release_console.py` and the real partial-reset integration check in `tests/test_runner_cleanup.py`; these controls are outside the invoked suite to avoid recursive runs. Setup/teardown errors, interrupted or mismatched collection, malformed outcomes, source changes, missing/skipped checks and failed cleanup cannot become READY. Timeout controls verify the error decision and cleanup attempt; the owned Windows process-tree stop mechanism also has a recorded self-check. The UI accepts only fixed localhost scenarios, checks same-origin writes and rejects a concurrent run.
+
+Browser visual/interactivity QA must be reported separately from Flask HTTP/asset checks. The environment's browser policy stopped M4 computer use, so no browser pass is claimed. The owner's UI-vs-CLI learning checkpoint and independent code review remain human follow-up work.
 
 ## Additional tests if time permits
 OIDC login via Playwright; token issuer/key rotation; duplicate task submission; edge pod restart and persisted sync state; rollout readiness; audit event survival; UI empty/error states; SCIM PATCH contract and group membership removal. Explicitly mark unsupported scenarios. Do not claim full compliance or complete coverage.

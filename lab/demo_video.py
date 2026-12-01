@@ -84,10 +84,13 @@ def render(baseline, faulty):
     for index, (title, lines) in enumerate(content):
         start, end = index * 15, (index + 1) * 15
         (directory / f"title-{index}.txt").write_text(title, encoding="utf-8")
-        (directory / f"body-{index}.txt").write_text("\n\n".join(lines), encoding="utf-8")
         enable = f"gte(t,{start})*lt(t,{end})"
-        for part, y, size, color in (("title", 104, 44, "0xf2f6ff"), ("body", 228, 27, "0xd8e4f7")):
-            filters.append(f"drawtext=fontfile=font.ttf:textfile={part}-{index}.txt:expansion=none:fontsize={size}:fontcolor={color}:x=80:y={y}:line_spacing=9:enable='{enable}'")
+        filters.append(f"drawtext=fontfile=font.ttf:textfile=title-{index}.txt:expansion=none:fontsize=44:fontcolor=0xf2f6ff:x=80:y=104:enable='{enable}'")
+        # Explicit baselines avoid platform font metrics changing multiline spacing.
+        for line_index, line in enumerate(lines):
+            name = f"body-{index}-{line_index}.txt"
+            (directory / name).write_text(line, encoding="utf-8")
+            filters.append(f"drawtext=fontfile=font.ttf:textfile={name}:expansion=none:fontsize=27:fontcolor=0xd8e4f7:x=80:y={228 + line_index * 65}:enable='{enable}'")
         def stamp(seconds):
             return f"00:{seconds // 60:02}:{seconds % 60:02},000"
         srt.append(f"{index + 1}\n{stamp(start)} --> {stamp(end)}\n{title}\n" + "\n".join(lines))
@@ -107,7 +110,8 @@ def render(baseline, faulty):
     if abs(float(metadata["format"]["duration"]) - 90) > 0.1 or metadata["streams"][0] != {"width": 1280, "height": 720}:
         raise RuntimeError("Video duration or dimensions failed verification")
     write_json(directory / "demo.json", {"baseline": baseline["id"], "D01": faulty["id"],
-               "source_digest": baseline["source_digest"], "video_sha256": hashlib.sha256(output.read_bytes()).hexdigest(), **metadata})
+               "source_digest": baseline["source_digest"], "generator_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+               "video_sha256": hashlib.sha256(output.read_bytes()).hexdigest(), **metadata})
     return output
 
 

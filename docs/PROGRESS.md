@@ -9,8 +9,8 @@ Roadmap v2 (owner decision 2026-11-30): four milestones; see SPEC.md "Scope".
 | Planning | Complete | Research, spec, lab policy and test plan drafted |
 | 1 Identity fundamentals | Complete (owner approved 2026-11-30; Codex review and hands-on exercise skipped by owner choice) | 21/21 tests passed 2026-11-30 (entry below) |
 | 2 Enterprise → edge sync | Complete; owner authorized M3 on 2026-11-30 | 29/29 tests passed 2026-11-30 (entry below) |
-| 3 DDIL outage + revocation + D01 | Implemented and locally verified; awaiting owner review | 52/52 baseline tests passed; D01 produced the intended T08 failure (entry below) |
-| 4 Results page, gate, demo | Not started | — |
+| 3 DDIL outage + revocation + D01 | Complete; owner confirmed understanding and authorized M4 | 52/52 baseline tests passed; D01 produced the intended T08 failure (entry below) |
+| 4 Results page, gate, demo | Implemented and locally verified; browser visual QA and owner checkpoint remain | Real READY/BLOCKED pair, lab-down INCONCLUSIVE attempt and 90-second captioned evidence video (entry below) |
 
 ## Milestone 1 entry
 - **Date / milestone / commit:** 2026-11-30 / M1 / implementation committed with M2 in `6df53f4`; documentation in `4bbd1ee`.
@@ -113,7 +113,33 @@ Roadmap v2 (owner decision 2026-11-30): four milestones; see SPEC.md "Scope".
   - One watcher/test run at a time. Keycloak writes remain non-transactional across users; baseline retries converge and failures cannot advance freshness. The 1000-user scan limit and lack of rename propagation remain.
   - Stale-revision/D02 testing, result history, computed release gate, recorded-run UI, CI automation and video are not implemented. A passing M3 baseline is not a completed product release verdict.
 - **My mental model / checkpoint answers:** owner to write.
-- **Next milestone explicitly approved?** No. M4 was not started.
+- **Next milestone explicitly approved?** Yes: after reading the M3 study notes, the owner explicitly requested M4 without waiting for written answers.
+
+## Milestone 4 entry
+- **Date / branch / implementation:** 2026-11-30 (owner's America/Denver date) / `milestone-4` / implementation commit `c192650`. The owner confirmed understanding of M3 and authorized M4 without waiting for checkpoint answers. The gate concepts and plan were explained before implementation; the M4 lesson/checkpoint is now in LEARNING.md.
+- **What changed and why:**
+  - Added a Flask-served release console at `/console`, retaining `/` for the OIDC identity bench. Fixed baseline/D01 runs expose real progress, outcomes, scenario/requirement mapping, expected/actual observations, saved run history and sanitized JSON downloads. Matching comparisons require identical source, policy and suite.
+  - Added a fixed release-v1 contract (52 M1–M3 cases), a pytest phase/evidence reporter and a computed gate. Missing/skipped cases cannot pass. Setup/teardown/collection errors, timeout, malformed evidence, changed source or unverified cleanup are INCONCLUSIVE; required assertion failure is BLOCKED; only an eligible complete all-pass run is READY.
+  - Used standard-library SQLite and a separate Python worker, without new packages. A unique active slot rejects overlapping API/CLI jobs. Pytest has a 240s timeout; owned process-tree termination precedes cleanup. The reset restores only documented synthetic users/groups and reserved `qa-xxxxxx` fixtures. Hard-abandoned runs retain their lock and require explicit local recovery after recorded workers stop.
+  - Protected console routes with loopback/Host checks and same-origin JSON mutations. Public inputs accept only baseline/D01, never targets, commands, paths or proxy controls. Configured secrets/JWTs are redacted before evidence persistence.
+  - Added UTC event times, measured elapsed duration, revision/dirty state, source/policy fingerprints, Python/platform metadata and reproduction commands. Source is fingerprinted at both ends of a run.
+  - Added a two-minute review guide and a 90-second captioned video generator using saved matching real runs. The artifact is an explicitly labeled evidence walkthrough with an SRT transcript, not a browser screen recording. The first render clipped lower caption lines; frame inspection caught it, fixed-position line rendering corrected it, and frames were inspected again.
+- **Commands and observed results:**
+  - `python -m pytest tests/test_release_console.py tests/test_runner_cleanup.py tests/test_token_validation.py tests/test_offline_policy.py -q`: **64 passed in 3.66s**. This includes the actual partial-reset integration test, which disabled Alice, removed Bob's admin role and left a QA fixture, then verified baseline restoration and fixture deletion.
+  - Final no-lab subset before the video layout correction (`test_release_console.py`, `test_token_validation.py`, `test_offline_policy.py`): **63 passed in 1.85s**. `python -m pytest --collect-only -q`: **81 tests collected**. The console's mandatory contract remains 52; control tests are outside it to avoid recursive runs.
+  - Flask HTTP/asset smoke: `/console`, its CSS/JS, empty initial history and JSON routes responded as expected. Static checks verified referenced DOM IDs and unique IDs; `node --check api/static/console.js` passed. No browser interaction pass is claimed.
+  - Initial backend baseline run `e1b391cf4f5b4a63b8587414eb65035b`: **READY, 52 passed, cleanup verified, 106.183s**.
+  - Matching source pair on commit `c192650`, clean working tree at launch, source fingerprint `9c23cdab293c6d6915c353e8d6f240d14956e717b6bedbca4900a1747fae4c1f`:
+    - Baseline `bfc0e23155ac431bba9718fee34ee980`: **READY, 52 passed, 0 failed/errors/skips; cleanup verified; 103.354s**. T08: actual 403 `insufficient_role`, recovery **2.086s**, old token still unexpired.
+    - D01 `50306f52732f4cd58f79ec0eb652c01f`: **BLOCKED, 51 passed, 1 failed, 0 errors/skips; cleanup verified; 104.081s**. T08: actual **200**, expected **403**, recovery **1.945s**, old token still unexpired. Source fingerprints at start/end agreed on both runs.
+  - A real second POST while the matching baseline was active returned **409**. A controlled owned Python parent/child process self-check exercised Windows process-tree stopping; both terminated. No lab or unrelated process was targeted by that check.
+  - After `docker compose down`, a real CLI invocation `python -m lab.runs --mode baseline` produced run `283c81ed77cd4490811c3e14da03d694`: **INCONCLUSIVE**, zero executed checks, cleanup unverified, **9.205s**, exit **1**. No lab containers remained. The earlier completed READY/BLOCKED downloads remained readable with their original counts and recorded labels.
+  - Export scans of the actual complete baseline/D01 JSON found no configured password/secret values or JWT-shaped text.
+  - `python -m lab.demo_video bfc0e23155ac431bba9718fee34ee980 50306f52732f4cd58f79ec0eb652c01f`: generated MP4, captions and source-run metadata. FFprobe verified **90.000000 seconds, 1280×720**; intro, revocation and D01 frames were inspected after the caption correction.
+- **Evidence:** local `artifacts/runs/runs.sqlite`, each run's sanitized `evidence.json`, `artifacts/baseline-export.json`, `artifacts/D01-export.json`, and `artifacts/demo/{milestone-4.mp4,captions.srt,demo.json}`. These are generated, git-ignored artifacts; `.env` remains ignored. See DEMO.md to reproduce.
+- **Review / limits:** implementation was checked against the contract, trust boundaries, error/gate behavior, stable-source comparison and cleanup, with focused controls. No independent reviewer was used. Browser access reported its host unavailable; native browser fallback then stopped because the tool could not verify the current Windows browser URL sufficiently to enforce policy. UI input stopped, and visual/interactivity/accessibility behavior in a real browser remains unverified. The video is captioned recorded evidence with no narration. Distributed queues, automatic worker-crash recovery, D02/revision ordering, Kubernetes and public hosting remain optional/unimplemented.
+- **Owner exercise / checkpoint:** follow DEMO.md, run from the UI/CLI, compare JSON counts and explain the T08 failure in your own words. Answers remain for the owner.
+- **Further milestones approved?** No optional extras were started.
 
 ## Entry template
 - Date / milestone / commit:

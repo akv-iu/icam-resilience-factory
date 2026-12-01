@@ -13,6 +13,17 @@ The API denies ordinary protected access at age >=120 seconds and admin access u
 
 M3 is a serial, single-host lab: it does not make the multi-person Keycloak writes atomic. Partial changes can remain after an error, but the attempt cannot advance freshness, admin access is closed, and a baseline retry converges. Revision ordering/D02 and transactional snapshot commits remain deferred under roadmap v2.
 
+## Milestone 4 implementation
+The Flask-served console is `/console`; `/` remains the existing OIDC identity bench. The console API provides `POST /api/runs`, `GET /api/runs`, `GET /api/runs/{id}` and an evidence download at `GET /api/runs/{id}/evidence`. It accepts only the fixed baseline/D01 mode and release-v1 suite. Loopback client/Host checks protect every console route; writes also require the console header, JSON body and a same-origin browser request. No arbitrary command, URL, path, admin credential or proxy control is accepted from the UI.
+
+Standard-library SQLite stores run metadata in `artifacts/runs/runs.sqlite`; a unique partial index permits one active run across API/CLI processes. A separate Python worker prepares the documented synthetic baseline, invokes the fixed pytest files, waits with a 240-second timeout and restores/verifies the lab. Normal timeout handling stops the owned pytest process tree before resetting. Hard worker death retains the slot, becomes INCONCLUSIVE after its deadline and requires explicit local recovery after recorded workers stop. Distributed queues and automatic crash recovery remain optional.
+
+The saved release-v1 contract names each mandatory test function and its parameter count. Pytest's [public reporting hooks](https://docs.pytest.org/en/stable/reference/reference.html#pytest.hookspec.pytest_runtest_logreport) record collection and setup/call/teardown outcomes. Setup, teardown and collection failures are errors, not assertion failures. Sanitization removes configured passwords/secrets, JWTs and bearer credentials before any evidence JSON is written. T08 includes the verified outage, HQ group change, actual HTTP response, old-token roles/validity, recovery duration and fixture cleanup observations. Other checks expose real phase outcomes and their declared expected behavior.
+
+The gate is computed from those outcomes, the saved mandatory contract, pytest's exit code and cleanup. Errors/incomplete execution or unverified cleanup are INCONCLUSIVE; required assertion failures are BLOCKED; missing/skipped or unexpected cases are NOT READY; only a complete all-pass matching suite with verified cleanup is READY. Progress has no READY decision. Source fingerprints are checked before and after execution; a change prevents a READY/BLOCKED claim about a stable build. Metadata includes UTC timestamps, monotonic duration, git revision/dirty state, source/policy digests, Python version and reproduction command.
+
+Completed runs remain explicit recorded real executions when the live lab is stopped. Comparison requires identical source fingerprint, policy fingerprint and suite; displayed counts come from persisted outcomes. The captioned video generator reads a matching READY baseline and BLOCKED D01, verifies the actual T08 observations and renders a 90-second evidence walkthrough plus SRT transcript. It is labeled as recorded evidence and is not a browser screen recording.
+
 ## Logical topology (original plan, optional components shown)
 ```mermaid
 flowchart TD
@@ -43,10 +54,10 @@ Configurable demonstration thresholds, not industry standards or Tactical ID req
 - After budget expires, protected resources deny access until authoritative sync succeeds. Never accept expired/tampered tokens, unknown users or explicitly disabled local users. A central revocation cannot be learned during a complete outage; document that limitation. After recovery, updated state must remove old privileges, including for previously minted tokens. Test exact thresholds in policy unit tests.
 - Sync apply is idempotent and failures cannot advance freshness. M3 atomically publishes sync status only after all writes succeed; identity writes themselves are not transactional. Stale-revision rejection, revision storage and atomic snapshot commits are deferred extensions under roadmap v2.
 
-## Run orchestration
+## Run orchestration (original optional queue plan)
 POST /api/runs accepts only fixed build and suite enums; GET /api/runs/{id} exposes status/results, GET /api/runs lists history. Persist run ID, build revision, policy version, timestamps and test outcomes. Statuses queued/running/passed/failed/error/canceled; distinguish product assertion failure from harness/infrastructure error. Celery task uses run ID as deduplication key, idempotent setup, timeout and finally cleanup; broker delivery is not exactly-once. Begin with one worker and one active lab run. If worker dies, bounded stale-run recovery resets sandbox and marks run error; do not report a pass. Do not expose broker, proxy or admin endpoints publicly.
 
-## Deployment
+## Deployment (optional extension)
 One repo and one lab Helm chart. Container images pinned, namespaced services, readiness checks, persistent PostgreSQL data as needed; synthetic resettable realm configuration. Local k3d using Docker runtime; CI unit tests and an explicitly configured integration job. Public UI may show recorded genuine evidence or a constrained live demo with timeouts, rate limits and no user-supplied endpoints. No production-grade deployment claims.
 
 ## Suggested layout as implementation grows

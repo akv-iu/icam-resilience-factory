@@ -2,7 +2,27 @@
 
 A reusable QA harness for release validation of distributed identity systems under controlled network disruption. Independent reference lab, not a Tactical ID product or assessment of its software.
 
-**Status:** Milestones 1–3 (identity basics, enterprise → edge sync, and controlled outages) are implemented on roadmap v2 (see `docs/SPEC.md`). Milestone 4 (results, release gate and demo) remains. Actual run evidence is in `docs/PROGRESS.md`.
+**Status:** Milestones 1–4 are implemented on roadmap v2 (see `docs/SPEC.md`). The Flask release console is at `/console`; actual results and verification limits are in `docs/PROGRESS.md`. Browser visual QA and the owner's hands-on checkpoint remain.
+
+## Release console (Milestone 4)
+With the existing virtual environment and `.env`, start Docker Desktop, then:
+```powershell
+docker compose up -d
+.venv\Scripts\python.exe -m lab.reset  # retry after Keycloak startup if it is still booting
+.venv\Scripts\python.exe api\app.py
+```
+Open http://localhost:5000/console. Run **baseline**, then **D01**, using the same fixed release-v1 suite. Stop manual sync watchers before starting a release job. The runner resets the documented synthetic accounts and reserved QA fixtures and admits one active job across UI and CLI callers.
+
+The console shows real per-case outcomes, expected/actual observations, cleanup, run history, source/policy fingerprints and sanitized JSON downloads. Completed results are labeled **Recorded real run** and remain readable when Docker is stopped. A run that cannot prepare or clean up the lab is INCONCLUSIVE. A passing subset, skipped check or empty report cannot become READY. D01 must remain BLOCKED when T08 catches retained admin access.
+
+The fixed release-v1 contract contains 52 mandatory M1–M3 checks. The broader repository tests also verify the gate, runner, redaction, local access boundary and fixture reset. These controls are outside the lab release suite so it cannot recursively launch itself.
+
+CLI equivalents (D01 should exit 1):
+```powershell
+.venv\Scripts\python.exe -m lab.runs --mode baseline
+.venv\Scripts\python.exe -m lab.runs --mode D01
+```
+Run history and evidence live under git-ignored `artifacts/runs/`. The 90-second captioned video and its transcript are generated from a matching pair of real runs; see `docs/DEMO.md` for the review flow, video command and abandoned-worker recovery. Console controls are local-only and accept no arbitrary targets or commands. No remote deployment is included.
 
 ## What the lab tests
 Two independent Keycloaks: **enterprise** (headquarters, the source of truth) and **edge** (field base, where people log in). A sync copies who exists, who is enabled and who holds which role from enterprise to edge, never passwords. The edge API checks every token *and* the edge's current record of the person, because a token is a snapshot from login time.
@@ -20,6 +40,7 @@ Two independent Keycloaks: **enterprise** (headquarters, the source of truth) an
 | T08 | R05 | HQ revokes bob's admin, both online and during an outage → after sync/recovery, his *unexpired* old token is refused on `/api/admin` | `tests/test_m2_sync.py`, `tests/test_m3_outage.py` |
 | T09 | R02, R05 | HQ disables alice, both online and during an outage → after sync/recovery, her old token gets 401 and a new login is refused | `tests/test_m2_sync.py`, `tests/test_m3_outage.py` |
 | R06 subset | R06 | Measure 100 ms proxy latency and recover from two repeated interruptions; stale revisions are deferred | `tests/test_m3_outage.py` |
+| T11 | R07, R09, R12 | Same fixed suite on baseline and D01; actual T08 failure computes BLOCKED; real evidence and cleanup are recorded | `lab/runs.py`, `tests/test_release_console.py` |
 
 How the tests avoid false passes:
 - Each negative test changes one thing and asserts the specific reason.
