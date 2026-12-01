@@ -17,6 +17,7 @@ import pytest
 
 from api.app import ISSUER, create_app
 from lab.sync import EDGE_URL, ENTERPRISE_SYNC_URL, ENTERPRISE_URL, admin_client, lab_env, sync
+from lab.evidence import utc_now
 
 CLIENT_ID = "icam-web"
 REDIRECT_URI = "http://localhost:5000/"
@@ -131,3 +132,14 @@ def api(oidc, enterprise_ready):
 def pytest_addoption(parser):
     parser.addoption("--sync-mode", choices=("baseline", "D01"), default="baseline",
                      help="reference sync mode for M3 only; D01 should fail the T08 assertion")
+
+
+@pytest.fixture
+def record_step(request):
+    steps = []
+    request.node.user_properties.append(("evidence", steps))
+
+    def record(action, expected, actual):
+        steps.append({"at": utc_now(), "action": action, "expected": expected, "actual": actual})
+
+    return record

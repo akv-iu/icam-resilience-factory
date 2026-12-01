@@ -26,3 +26,21 @@ For every milestone: prerequisites (plain English + technical) → implementatio
 6. Which actual test did you run, what failed first, and what evidence explained it?
 
 Record your own explanation in PROGRESS.md. Ask the AI to challenge your reasoning, not supply answers before you attempt them.
+
+## Milestone 4 lesson
+The owner authorized implementation on 2026-11-30 without waiting for written checkpoint answers. Begin each future milestone with education and a plan; implementation authorization does not remove that step.
+
+A release gate applies documented rules to measured evidence. READY requires every mandatory release-v1 check to execute and pass, plus verified cleanup. A failing assertion is BLOCKED. A setup, teardown, collection, timeout or cleanup error is INCONCLUSIVE. Missing/skipped mandatory cases are NOT READY. The console distinguishes live progress from a saved real execution; neither an empty run nor a green subset can become READY.
+
+The suite contract lists required test functions and their parameterized case counts. Results come from pytest's setup/call/teardown reporting hooks. UTC timestamps identify events; monotonic time measures elapsed execution. Git revision, a source fingerprint, policy fingerprint and a saved contract explain exactly what was tested. Compare baseline and D01 only with matching source, policy and suite. A verdict covers that contract, not all possible deployments or standards.
+
+The browser starts a fixed local run, then polls its evidence. SQLite admits one active run across API and CLI callers. A separate worker owns the bounded pytest process and restores the proxy, synthetic accounts and roles. A failed worker cannot invent passing outcomes. Abandoned locks require explicit local recovery after recorded workers stop. Credentials and JWTs are redacted before evidence is persisted or downloaded.
+
+Hands-on: run baseline and D01; compare console counts with the downloaded JSON; open T08's expected/actual steps; stop the lab and inspect the labeled recorded runs. Follow `docs/DEMO.md` for the two-minute review and video reproduction.
+
+Checkpoint questions (attempt in your own words):
+1. Why is a skipped mandatory test NOT READY even if every executed test passed?
+2. Why does an infrastructure error differ from a product assertion failure?
+3. Which metadata must match before comparing two reference runs?
+4. What would make a persisted result unsafe to call READY after a timeout?
+5. How can you show a real past result when the live lab is unavailable without implying a fresh execution?

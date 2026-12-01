@@ -8,6 +8,7 @@ AND the current record both have it.
 Bad, missing or no-longer-active credentials: 401. Good token but wrong role: 403.
 """
 import os
+import re
 import sys
 from functools import wraps
 from pathlib import Path
@@ -21,6 +22,8 @@ if __name__ == "__main__" and __package__ is None:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lab.policy import access_error
+from lab.catalog import EXPECTED_COUNT
+from lab.runs import RunStore
 
 ISSUER = os.environ.get("ICAM_ISSUER", "http://localhost:8080/realms/edge")
 AUDIENCE = os.environ.get("ICAM_AUDIENCE", "icam-api")
@@ -41,9 +44,10 @@ def edge_userinfo(token):
     return response.json()
 
 
-def create_app(jwks_client=None, live_check=edge_userinfo, policy_check=access_error):
+def create_app(jwks_client=None, live_check=edge_userinfo, policy_check=access_error, run_store=None):
     """Build the app. Tests pass fakes; normally it's the edge Keycloak's real JWKS and userinfo."""
     app = Flask(__name__)
+    runs = run_store or RunStore()
     # Downloads Keycloak's public keys and caches them for 5 minutes. An unknown key ID
     # triggers one re-download; if the key still isn't there, the token is rejected.
     keys = jwks_client or jwt.PyJWKClient(JWKS_URL, cache_keys=True, lifespan=300, timeout=5)
@@ -102,6 +106,50 @@ def create_app(jwks_client=None, live_check=edge_userinfo, policy_check=access_e
     @app.get("/")
     def login_page():
         return app.send_static_file("index.html")
+
+    @app.before_request
+    def local_console_boundary():
+        if request.path == "/console" or request.path.startswith("/api/runs"):
+            if (request.remote_addr not in ("127.0.0.1", "::1") or
+                    not re.fullmatch(r"(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?", request.host)):
+                return jsonify(error="local_console_only"), 403
+            if request.method == "POST" and (
+                request.headers.get("X-ICAM-Console") != "1" or
+                request.headers.get("Origin") not in (None, request.host_url.rstrip("/"))
+            ):
+                return jsonify(error="same_origin_console_required"), 403
+
+    @app.get("/console")
+    def release_console():
+        return app.send_static_file("console.html")
+
+    @app.get("/api/runs")
+    def run_history():
+        return jsonify(runs=runs.history(), expected_count=EXPECTED_COUNT)
+
+    @app.post("/api/runs")
+    def start_run():
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or set(body) != {"mode"}:
+            return jsonify(error="Provide only mode: baseline or D01"), 400
+        try:
+            return jsonify(runs.start(body["mode"])), 202
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except RuntimeError as error:
+            return jsonify(error=str(error)), 409
+
+    @app.get("/api/runs/<run_id>")
+    @app.get("/api/runs/<run_id>/evidence")
+    def run_detail(run_id):
+        try:
+            response = jsonify(runs.get(run_id))
+        except KeyError:
+            return jsonify(error="run_not_found"), 404
+        if request.path.endswith("/evidence"):
+            response.headers["Content-Disposition"] = f'attachment; filename="run-{run_id}.json"'
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/api/me")
     @require_token()

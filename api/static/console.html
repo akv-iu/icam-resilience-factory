@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Release console · ICAM Resilience Factory</title>
+  <link rel="stylesheet" href="/static/console.css">
+  <script src="/static/console.js" defer></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/console">ICAM <span>Resilience Factory</span></a><nav aria-label="Project"><a href="/">Identity test bench</a><span class="local">Local synthetic lab</span></nav></header>
+<main>
+  <div class="intro"><div><p class="eyebrow">Release validation</p><h1>Prove access survives disruption.</h1><p class="muted">Inspect real assertions, compare reference builds, and make an evidence-based release decision.</p></div><span class="scope">Independent reference lab</span></div>
+  <div class="layout">
+    <div class="workspace">
+      <section class="card verdict-card" aria-labelledby="verdict-heading">
+        <div class="row"><h2 id="verdict-heading">Release-v1 verdict</h2><span id="source" class="tag">No saved run selected</span></div>
+        <div id="verdict" class="verdict" data-gate="none">No evidence yet</div>
+        <p id="reason" class="muted">Start a baseline run. Results appear only after actual test execution.</p>
+        <p id="phase" class="phase" role="status" aria-live="polite"></p>
+        <div class="metrics" aria-label="Observed test outcomes">
+          <div><strong id="passed">—</strong><span>Passed</span></div><div><strong id="failed">—</strong><span>Failed</span></div><div><strong id="errors">—</strong><span>Errors</span></div><div><strong id="skipped">—</strong><span>Skipped</span></div>
+        </div>
+        <div class="row meta"><span id="completion">No measured results</span><span id="cleanup">Cleanup not measured</span></div>
+        <details class="metadata"><summary>Run metadata and reproduction</summary><dl id="metadata"></dl><a id="download" hidden>Download sanitized evidence</a></details>
+      </section>
+      <section class="card" aria-labelledby="compare-heading"><div class="row"><h2 id="compare-heading">Baseline versus D01</h2><span class="tag">Same suite · same policy · same source</span></div><div id="comparison" class="comparison"><p class="muted">Complete both reference runs to compare their measured outcomes.</p></div></section>
+      <section class="card" aria-labelledby="cases-heading"><div class="row"><div><h2 id="cases-heading">Assertions and evidence</h2><p class="muted">Open a check for its purpose, expected result, actual outcome and time-ordered observations.</p></div><label class="filter">Show <select id="filter"><option value="all">All checks</option><option value="failed">Failures and errors</option><option value="T08">T08 · role revocation</option></select></label></div><div id="cases" class="cases"><p class="empty">No checks have executed for the selected run.</p></div></section>
+    </div>
+    <aside>
+      <section class="card setup" aria-labelledby="start-heading"><p class="eyebrow">Controlled experiment</p><h2 id="start-heading">Run the release suite</h2><p class="muted">Uses the fixed localhost lab. Each run resets Alice, Bob and reserved QA fixtures.</p><label for="mode">Reference build</label><select id="mode"><option value="baseline">Baseline · expected to pass</option><option value="D01">D01 · deliberately ignores role removal</option></select><p class="small" id="suite-count">Mandatory cases are defined by the release-v1 contract.</p><button id="start" class="primary">Start run</button><p id="notice" role="status" aria-live="polite" class="small">Start Docker Compose first. Stop manual sync watchers.</p><div class="policy"><div><span>Ordinary freshness</span><strong>&lt;120 seconds</strong></div><div><span>Admin sync health</span><strong>&lt;2 seconds</strong></div><div><span>Recovery deadline</span><strong>≤15 seconds</strong></div></div><p class="small">One active run. A full suite includes a real token-expiry wait and typically takes about two minutes.</p></section>
+      <section class="card" aria-labelledby="history-heading"><div class="row"><h2 id="history-heading">Run history</h2><button id="refresh" class="quiet">Refresh</button></div><p class="small">Saved real executions remain readable when the lab is stopped.</p><div id="history" class="history"><p class="empty">No saved runs.</p></div></section>
+      <section class="legend"><h2>Read the decision</h2><p><b>READY</b> All required checks passed; cleanup verified.</p><p><b>BLOCKED</b> A required assertion failed.</p><p><b>INCONCLUSIVE</b> Infrastructure, harness or cleanup error.</p><p><b>NOT READY</b> Running, missing or skipped mandatory checks.</p><p class="small">Scope: the documented lab policy and release-v1 suite. Revision ordering/D02, Kubernetes and production compliance are outside this verdict.</p></section>
+    </aside>
+  </div>
+  <footer>QA evidence comes first. D01 must remain blocked when the harness detects its seeded defect.</footer>
+</main>
+</body>
+</html>
