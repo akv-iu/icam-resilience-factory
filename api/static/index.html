@@ -100,7 +100,8 @@
 </main>
 
 <script type="module">
-  import Keycloak from "https://cdn.jsdelivr.net/npm/keycloak-js@26.2.5/lib/keycloak.js";
+  // keycloak-js 26.2.5 (Apache-2.0), copied from jsdelivr so the bench and its tests work offline.
+  import Keycloak from "/static/vendor/keycloak.js";
 
   const $ = (id) => document.getElementById(id);
   // Expected HTTP status per synthetic lab user (see lab/realm-icam.json). This is the test oracle.

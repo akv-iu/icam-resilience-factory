@@ -149,6 +149,14 @@ Roadmap v2 (owner decision 2026-11-30): four milestones; see SPEC.md "Scope".
 - **Owner exercise / checkpoint:** follow DEMO.md, run from the UI/CLI, compare JSON counts and explain the T08 failure in your own words. Answers remain for the owner.
 - **Further milestones approved?** No optional extras were started.
 
+## Milestone 5A — frontend browser suite (2026-12-02, branch milestone-5-frontend)
+- **What changed:** Playwright 1.65.3 + pytest-playwright 0.10.0 (Chromium headless shell 159). 20 browser checks: `tests/test_frontend_bench.py` (14, real Keycloak login, real API, real sync heartbeat; screen compared with the API response captured from browser traffic) and `tests/test_frontend_console.py` (6: 2 real, 4 labeled MOCKED via `page.route`). The bench under test runs on localhost:5001 (`bench_server` fixture; its run store cannot start runs); port 5001 added to the edge realm. Seeded faults F01–F03 in `lab/frontend_faults.py`, applied server-side by `create_app(frontend_mode=...)`; no mode name reaches the page. `record_step` takes an optional `page` and saves a real screenshot. keycloak-js 26.2.5 vendored to `api/static/vendor/` (was jsdelivr). Backend authorization unchanged.
+- **Results (real runs, `pytest tests/test_frontend_bench.py tests/test_frontend_console.py --frontend-mode MODE`):** baseline 20/20 passed (20.8s). F01: fe05 failed (screen "Allowed" while API returned 403 `insufficient_role`). F02: fe07 failed (revoked admin still under "Roles on the edge now"; API 403) and fe11 failed (same stale cache shows `user` after the session ended). F03: fe08 failed (old 200 stayed on screen after the browser went offline). Full repository run: **104 passed in 121.17s**.
+- **Real defects found (not seeded):**
+  1. Console: a failed start (409) message was overwritten by the next poll within 1.5s. fe18 failed, then passed after a minimal `console.js` fix (`startError` kept until the next successful start).
+  2. Backend, **open, owner decision pending:** the API intermittently rejects fresh genuine Keycloak tokens with 401 `ImmatureSignatureError` (token `iat` slightly ahead of the API host clock; PyJWT allows zero skew). Observed in fe04/fe06/fe08/fe10/fe11 across several full runs, including twice on baseline; not reproduced when tests ran alone. A bounded 5s iat allowance with strict expiry was proposed but not applied (backend change requires owner approval). Until resolved, frontend pass/fail results can be flaky.
+- **Not done in 5A:** visual regression baselines (Python Playwright has no built-in screenshot comparison; screenshots are evidence only); token-renewal timing test; factory/console integration (5B).
+
 ## Entry template
 - Date / milestone / commit:
 - What I changed and why:

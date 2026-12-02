@@ -4,7 +4,7 @@ const terminal = run => !["queued", "running"].includes(run.status);
 const node = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
 const measured = seconds => `${Number(seconds).toFixed(2)} s`;
 const buildName = mode => mode === "D01" ? "Faulty build (D01)" : "Good build";
-let history = [], selected = location.hash.slice(1), detail = null, lastCases = "", polling = false;
+let history = [], selected = location.hash.slice(1), detail = null, lastCases = "", polling = false, startError = "";
 
 async function request(path, options) {
   const response = await fetch(path, options);
@@ -200,7 +200,7 @@ async function refresh() {
     if (!selected && history.length) selected = active?.id || history[0].id;
     renderHistory(); renderComparison();
     if (selected) renderDetail(await request(`/api/runs/${selected}`));
-    $("notice").textContent = active ? "A run is in progress. Watch the tiles fill in below." : "Needs the local lab running (docker compose up -d).";
+    $("notice").textContent = active ? "A run is in progress. Watch the tiles fill in below." : startError || "Needs the local lab running (docker compose up -d).";
   } catch (error) { $("notice").textContent = `Could not load run evidence: ${error.message}`; }
   finally { polling = false; }
 }
@@ -209,8 +209,8 @@ $("start").addEventListener("click", async () => {
   $("start").disabled = true; $("notice").textContent = "Starting… the factory is resetting the lab.";
   try {
     const run = await request("/api/runs", {method: "POST", headers: {"Content-Type": "application/json", "X-ICAM-Console": "1"}, body: JSON.stringify({mode: $("mode").value})});
-    selected = run.id; location.hash = selected; lastCases = ""; renderDetail(run);
-  } catch (error) { $("notice").textContent = error.message; }
+    startError = ""; selected = run.id; location.hash = selected; lastCases = ""; renderDetail(run);
+  } catch (error) { startError = error.message; $("notice").textContent = startError; }  // kept until the next successful start
   await refresh();
 });
 $("refresh").addEventListener("click", refresh);

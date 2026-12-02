@@ -21,6 +21,7 @@ from flask import Flask, jsonify, request
 if __name__ == "__main__" and __package__ is None:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from lab.frontend_faults import build_page
 from lab.policy import access_error
 from lab.catalog import EXPECTED_COUNT
 from lab.runs import RunStore
@@ -44,9 +45,14 @@ def edge_userinfo(token):
     return response.json()
 
 
-def create_app(jwks_client=None, live_check=edge_userinfo, policy_check=access_error, run_store=None):
-    """Build the app. Tests pass fakes; normally it's the edge Keycloak's real JWKS and userinfo."""
+def create_app(jwks_client=None, live_check=edge_userinfo, policy_check=access_error, run_store=None,
+               frontend_mode="baseline"):
+    """Build the app. Tests pass fakes; normally it's the edge Keycloak's real JWKS and userinfo.
+
+    frontend_mode serves a seeded faulty bench page (F01-F03) for the frontend suite only.
+    """
     app = Flask(__name__)
+    bench = build_page((Path(app.static_folder) / "index.html").read_text(encoding="utf-8"), frontend_mode)
     runs = run_store or RunStore()
     # Downloads Keycloak's public keys and caches them for 5 minutes. An unknown key ID
     # triggers one re-download; if the key still isn't there, the token is rejected.
@@ -105,7 +111,7 @@ def create_app(jwks_client=None, live_check=edge_userinfo, policy_check=access_e
 
     @app.get("/")
     def login_page():
-        return app.send_static_file("index.html")
+        return bench, 200, {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"}
 
     @app.before_request
     def local_console_boundary():
